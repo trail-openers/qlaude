@@ -468,7 +468,7 @@ cmd_setup() {
     run_gauntlet
 }
 # --- launcher (§5.3); the export set is the contract (A4): exactly these.
-QLAUDE_EXPORTS='ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL CLAUDE_CODE_AUTO_MODE_MODEL CLAUDE_CODE_BG_CLASSIFIER_MODEL CLAUDE_CODE_EFFORT_LEVEL CLAUDE_CODE_MAX_CONTEXT_TOKENS'
+QLAUDE_EXPORTS='ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN ANTHROPIC_MODEL ANTHROPIC_DEFAULT_OPUS_MODEL ANTHROPIC_DEFAULT_SONNET_MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL CLAUDE_CODE_AUTO_MODE_MODEL CLAUDE_CODE_BG_CLASSIFIER_MODEL CLAUDE_CODE_EFFORT_LEVEL CLAUDE_CODE_MAX_CONTEXT_TOKENS CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG'
 # abs_exec — absolute executable path; CWD-relative slash values absolutized.
 abs_exec() {
     case $1 in
@@ -530,6 +530,7 @@ cmd_launch() {
     export CLAUDE_CODE_AUTO_MODE_MODEL="$QLAUDE_MODEL" CLAUDE_CODE_BG_CLASSIFIER_MODEL="$QLAUDE_MODEL" \
         CLAUDE_CODE_EFFORT_LEVEL="${CLAUDE_CODE_EFFORT_LEVEL:-$QLAUDE_EFFORT}" CLAUDE_CODE_MAX_CONTEXT_TOKENS="$QLAUDE_CONTEXT_TOKENS"
     case ${QLAUDE_AUTO_MODE_SERVER:-off} in on) : ;; *) export CLAUDE_CODE_AUTO_MODE_SERVER=0 ;; esac  # docs: endpoint cannot return safeguard_results; opt-in on for pass-through gateways (README auto-mode row)
+    export CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG="${CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG:-1}"  # CC>=2.1.339 resume-consent prompt blocks resuming self-hosted sessions stamped claude.ai-owned; a user export wins (=0 restores the prompt, docs/environment.md)
     if [ "${QLAUDE_DEBUG:-}" = env ]; then
         # A4: assertion target; values from own params (a printenv child would inherit the token).
         case $QLAUDE_AUTH in bearer) err "export ANTHROPIC_AUTH_TOKEN=[redacted]" ;; api-key) err "export ANTHROPIC_API_KEY=[redacted]" ;; esac
