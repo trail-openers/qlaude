@@ -1,5 +1,5 @@
 #!/bin/sh
-# account-dialog-off (halo #92): Claude Code >= 2.1.339 gates resume behind a
+# account-dialog-off (host-side TODO #92): Claude Code >= 2.1.339 gates resume behind a
 # "This session belongs to another account" consent prompt that blocks
 # `qlaude --resume` for any session ever stamped claude.ai-owned; the qlaude
 # launcher therefore defaults CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG to 1, and a

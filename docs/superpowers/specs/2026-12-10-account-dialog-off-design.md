@@ -1,7 +1,7 @@
 # Account-dialog default-off — short design (small change)
 
 **Status:** owner-approved 2026-12-10 ("Let's go with your pick") — the pick was
-option 1 below. Implements halo TODO #92.
+option 1 below. Implements the host-side TODO item #92.
 
 ## Intent and why
 
