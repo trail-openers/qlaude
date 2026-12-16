@@ -20,12 +20,17 @@ documented remedy for exactly that case is to stop asking for them — and the
 qlaude launcher does it for you: it exports `CLAUDE_CODE_AUTO_MODE_SERVER=0`
 at launch, so you never set it yourself.
 
-With that export the "this session isn't eligible" notice never appears, and
-the classifier runs as Claude Code's own model calls through your base URL —
-**your server makes the decisions**, billed as ordinary tokens on your box.
-Verified November 2026 against the CI-pinned CLI: with server checks switched
-on the notice *does* appear on `-p` stderr even against a local stub, and the
-qlaude default export suppresses it (CI-enforced differential).
+With that export the "this session isn't eligible" notice does not appear
+through 2027-02-15 — per the Claude Code terminal notice; the date and the
+"`=0` won't work" behavior are stated only in that notice, unverified
+upstream. The classifier runs as Claude Code's own model calls through your
+base URL — **your server makes the decisions**, billed as ordinary tokens on
+your box. What CI enforces, precisely: it hard-fails when the notice appears
+under the `=0` default — that is the leg verified November 2026 against the
+CI-pinned CLI (the local stub stands in for your server there); the
+notice-under-`on` leg (with server checks switched on the notice *does*
+appear on `-p` stderr even against the local stub) is only a soft CI
+warning, not a pass/fail.
 That is why the two classifier pins matter —
 `CLAUDE_CODE_AUTO_MODE_MODEL` and `CLAUDE_CODE_BG_CLASSIFIER_MODEL`, both
 already in the README's
@@ -48,7 +53,7 @@ features too — prefer the explicit `0`.
 
 Where the notice cannot wait for an answer (`claude -p` prints it to stderr;
 stream-json emits a system warning), with qlaude's default it does not
-appear at all.
+appear (through 2027-02-15; see above).
 
 Two caveats:
 
@@ -57,3 +62,21 @@ Two caveats:
   accept-edits modes for work you'd want an independent judge on.
 - To confirm the classifier rides your endpoint: watch the server log for an
   extra `POST /v1/messages` while auto mode holds an action.
+
+After 2027-02-16, per the Claude Code terminal notice, the `=0` default is
+expected to stop suppressing the notice — whether it is then ignored or
+errors out is unconfirmed. If the notice appears, Claude Code is expected to
+fall back to its own classifier calls, billed as ordinary tokens and served
+by your model thanks to the classifier exports the launcher sets
+(`bin/qlaude:528-531` — the two classifier-model exports specifically on
+`:530`). If that fallback is not offered either, the notice says checked
+actions "ask you first or don't run" — behavior stated only in the notice,
+unverified upstream.
+
+### Living with the check
+
+The notice itself suggests two working modes; both pass straight through the
+launcher to the CLI:
+
+- `qlaude --permission-mode acceptEdits` — accept-edits mode.
+- `qlaude --permission-mode default` — Manual: prompts per action.
