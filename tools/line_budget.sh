@@ -13,7 +13,11 @@ set -u
 
 # Single source of the numbers. bin/qlaude staying one file is deliberate
 # shape (§10); the 400-per-test cap keeps suites agent-readable.
-CAP_BIN_QLAUDE=600
+# Ratchet means agents may only ever LOWER a cap. Raises happen solely on an
+# explicit owner ruling recorded in the steering layer (2026-12-14: bin/qlaude
+# 600 -> 800, noni line-budget-cap-raise, to unblock launcher features that
+# net-positive growth would otherwise block).
+CAP_BIN_QLAUDE=800
 CAP_INSTALL=200
 CAP_STUB=200
 CAP_TEST=400
