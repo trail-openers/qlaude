@@ -22,6 +22,16 @@ on the same host does exactly that). The engine build is a rolling image,
 not a pinned one, and reasoning models spend part of every reply's token
 budget on thinking, so very small `max_tokens` can return no text.
 
+Auto mode: the suppression differential is verified November 2026 on the
+CI-pinned CLI (2.1.325) against the local stub — the hard leg (the
+"this session isn't eligible" notice must not appear under the
+`CLAUDE_CODE_AUTO_MODE_SERVER=0` default; CI hard-fails if it does); the
+notice-under-`on` leg is a soft CI warning, not a pass/fail. Explicitly
+NOT verified: the 2027-02-16 cutover date and the post-cutover behavior of
+`CLAUDE_CODE_AUTO_MODE_SERVER=0` — both are stated only in the Claude Code
+terminal notice (unverified upstream); re-verification is scheduled (see
+issue #111 and its dated cutover child). See [Auto mode](auto-mode.md).
+
 `SYSTEM-PROMPT.md` (in this repo) is optional: the setup works fully
 without it. It adds rules that make an open model behave more like
 Anthropic's models inside Claude Code — see
