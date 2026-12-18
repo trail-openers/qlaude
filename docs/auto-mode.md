@@ -31,6 +31,7 @@ CI-pinned CLI (the local stub stands in for your server there); the
 notice-under-`on` leg (with server checks switched on the notice *does*
 appear on `-p` stderr even against the local stub) is only a soft CI
 warning, not a pass/fail.
+
 That is why the two classifier pins matter —
 `CLAUDE_CODE_AUTO_MODE_MODEL` and `CLAUDE_CODE_BG_CLASSIFIER_MODEL`, both
 already in the README's

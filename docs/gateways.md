@@ -23,5 +23,7 @@ without a license, which rules it out for company use.
 Whichever you pick, the same two rules from the README apply: the base URL
 must not end in `/v1`, and it must forward `/v1/messages` (and the
 `anthropic-beta` header + `safeguards` field, if you want
-[auto-mode](auto-mode.md) server checks) unchanged. The `on` switch silences the notice
-only when the gateway forwards the beta+safeguards pair **and** the route terminates at a Claude model where the checks have rolled out — otherwise you keep the notice and the local fallback; see [Auto mode](auto-mode.md).
+[auto-mode](auto-mode.md) server checks) unchanged. The `on` switch silences
+the notice only when the gateway forwards the beta+safeguards pair **and** the
+route terminates at a Claude model where the checks have rolled out — otherwise
+you keep the notice and the local fallback; see [Auto mode](auto-mode.md).
