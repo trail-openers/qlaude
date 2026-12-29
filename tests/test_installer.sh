@@ -301,6 +301,14 @@ if [ -f "$tmp/conf-p/config.env" ] \
     && grep -qxF 'QLAUDE_EFFORT=xhigh' "$tmp/conf-p/config.env"; then st=0; else st=1; fi
 t "#82 single paste: the fed interview saved a real config.env" 0 $st
 
+# An update (config already saved) must not re-run the interview.
+cp "$tmp/conf-p/config.env" "$tmp/conf-p.before"
+_pty_feed /dev/null env -u QLAUDE_NO_SETUP -u CI
+if ! tr -d '\r' <"$tmp/pty_p.out" | grep -q 'endpoint URL' \
+    && grep -q 'qlaude setup: configures' "$tmp/pty_p.out" \
+    && cmp -s "$tmp/conf-p/config.env" "$tmp/conf-p.before"; then st=0; else st=1; fi
+t "update over a saved config: self-test runs, nothing asked or changed" 0 $st
+
 # anti-vacuous 1: the documented script escape must keep the installer silent.
 _pty_feed "$tmp/feed_p" env -u CI QLAUDE_NO_SETUP=1
 if tr -d '\r' <"$tmp/pty_p.out" | grep -q 'endpoint URL'; then st=1; else st=0; fi

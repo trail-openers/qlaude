@@ -178,8 +178,13 @@ esac
 # config writer — the installer never reads the runtime QLAUDE_* bypass set.
 if [ -t 1 ] && [ -z "${CI:-}" ] && [ -z "${QLAUDE_NO_SETUP:-}" ] \
     && : >/dev/tty 2>/dev/null; then
-    say "next: guided configuration — answer the prompts (Ctrl-C skips; resume any time: $INSTALLDIR/qlaude setup)"
-    "$INSTALLDIR/qlaude" setup </dev/tty \
+    # An update keeps the saved config (-y: self-test only) — a bare re-run would ask everything again.
+    if [ -f "$CONFDIR/config.env" ]; then
+        set -- -y; say "next: self-test with your saved settings (to change them: $INSTALLDIR/qlaude setup)"
+    else
+        set --; say "next: guided configuration — answer the prompts (Ctrl-C skips; resume any time: $INSTALLDIR/qlaude setup)"
+    fi
+    "$INSTALLDIR/qlaude" setup "$@" </dev/tty \
         || say "setup did not finish green — rerun when ready: $INSTALLDIR/qlaude setup"
 else
     say "next: $INSTALLDIR/qlaude setup (guided configuration)"

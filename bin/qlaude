@@ -60,7 +60,7 @@ usage() {
 usage: qlaude [command] [args...]
 Commands:
   (none)         launch Claude Code against the configured endpoint
-  setup          guided configuration (interview + self-test)
+  setup          guided configuration (re-run to change model, endpoint, etc.)
   doctor         run the self-test gauntlet
   config         show resolved configuration (never the token)
   ensure-path    add the install dir to PATH (consent-based)
@@ -308,7 +308,7 @@ EOF
 cmd_setup() {
     _y='' _ep=${QLAUDE_ENDPOINT:-} _md=${QLAUDE_MODEL:-} _au=${QLAUDE_AUTH:-}
     _ct=${QLAUDE_CONTEXT_TOKENS:-} _ef=${QLAUDE_EFFORT:-} _cb=${QLAUDE_CLAUDE_BIN:-}
-    _tok=${QLAUDE_TOKEN:-} _tok_stdin=''
+    _tok=${QLAUDE_TOKEN:-} _tok_stdin='' _argc=$#
     while [ $# -gt 0 ]; do
         case $1 in
             -y) _y=1 ;;
@@ -331,24 +331,35 @@ cmd_setup() {
     if [ -t 0 ] && ! _tty_raw; then err "cannot hide input (stty unavailable) — pipe via --token-stdin or set QLAUDE_TOKEN"; return "$EXIT_PREREQ"; fi
     _cf="$QLAUDE_CONFDIR_RESOLVED/config.env"
     err "qlaude setup: configures endpoint/model/token into $_cf (mode 0600, token never printed)"
-    # Re-setup: preview existing values (token value never previewed, A4).
+    # Bare re-run on a tty EDITS the saved config (§5.4): file values become the Enter defaults
+    # (_d_*). Flags, -y and non-tty runs keep them unasked, previewed below (never the token, A4).
+    _ed='' _d_ep='' _d_md='' _d_ct='' _d_ef='' _f_ep='' _epc='' _tok_kc=''
     if [ -f "$_cf" ]; then
+        if [ -t 0 ] && [ "$_argc" -eq 0 ]; then _ed=1; err "Enter keeps the value in [brackets]"; fi
+        _e_ep=$_ep _e_md=$_md _e_ct=$_ct _e_ef=$_ef _e_tok=$_tok
         while IFS= read -r _line || [ -n "$_line" ]; do
             case $_line in
                 QLAUDE_ENDPOINT=*)
+                    _f_ep=${_line#*=}; _f_ep=${_f_ep%/}; _f_ep=${_f_ep%/v1}
                     # audit: corrupt data is DROPPED at ingest, not kept for a late post-interview abort.
-                    if [ -z "$_ep" ]; then if _has_bad_char "${_line#*=}"; then err "preview: corrupt QLAUDE_ENDPOINT ignored — re-enter it"; else _ep=${_line#*=}; err "preview: keeping QLAUDE_ENDPOINT=$(_asc "$_ep")"; fi; fi
+                    if [ -z "$_ep" ]; then if _has_bad_char "${_line#*=}"; then err "preview: corrupt QLAUDE_ENDPOINT ignored — re-enter it"; else _ep=${_line#*=}; [ -n "$_ed" ] || err "preview: keeping QLAUDE_ENDPOINT=$(_asc "$_ep")"; fi; fi
                     ;;
                 QLAUDE_MODEL=*)
-                    if [ -z "$_md" ]; then _md=${_line#*=}; err "preview: keeping QLAUDE_MODEL=$(_asc "$_md")"; fi
+                    if [ -z "$_md" ]; then _md=${_line#*=}; [ -n "$_ed" ] || err "preview: keeping QLAUDE_MODEL=$(_asc "$_md")"; fi
                     ;;
                 QLAUDE_AUTH=*) [ -z "$_au" ] && { case ${_line#*=} in bearer|api-key) _au=${_line#*=} ;; *) err "preview: invalid QLAUDE_AUTH ignored — re-enter it (or leave bearer)" ;; esac; } ;;
                 QLAUDE_CONTEXT_TOKENS=*) [ -z "$_ct" ] && { case ${_line#*=} in ''|*[!0-9]*) err "preview: invalid QLAUDE_CONTEXT_TOKENS ignored — re-enter digits" ;; *) _ct=${_line#*=} ;; esac; } ;;
                 QLAUDE_EFFORT=*) [ -z "$_ef" ] && { case ${_line#*=} in low|medium|high|xhigh) _ef=${_line#*=} ;; *) err "preview: invalid QLAUDE_EFFORT ignored — re-enter low/medium/xhigh" ;; esac; } ;;
                 QLAUDE_CLAUDE_BIN=*) [ -z "$_cb" ] && _cb=${_line#*=} ;;
-                QLAUDE_TOKEN=*) if [ -z "$_tok" ]; then _tok=${_line#*=}; [ -n "${_tok_stdin:-}" ] || err "preview: keeping stored token — to replace it: qlaude setup --token-stdin"; fi ;;
+                QLAUDE_TOKEN=*) if [ -z "$_tok" ]; then _tok=${_line#*=}; [ -n "$_tok_stdin$_ed" ] || err "preview: keeping stored token — to replace it: qlaude setup --token-stdin"; fi ;;
             esac
         done <"$_cf"
+        if [ -n "$_ed" ]; then # env-supplied values still win and stay unasked
+            [ -n "$_e_ep" ] || { [ -z "$_ep" ] || _d_ep=$_f_ep; _ep=''; }
+            [ -n "$_e_md" ] || { _d_md=$_md; _md=''; }
+            [ -n "$_e_ct" ] || { _d_ct=$_ct; _ct=''; }
+            [ -n "$_e_ef" ] || { _d_ef=$_ef; _ef=''; }
+        fi
     fi
     # claude present? detect-then-offer, never silent, never silent-install.
     _cb=${_cb:-claude}
@@ -358,13 +369,18 @@ cmd_setup() {
     # endpoint first so the token prompt names its target (owner UX); token still precedes probe (§5.4).
     if [ -z "$_ep" ]; then
         if [ ! -t 0 ] || [ -n "$_y" ]; then err "endpoint required (--endpoint or QLAUDE_ENDPOINT)"; usage_setup >&2; return 1; fi
-        prompt "endpoint URL (the Anthropic-compatible server qlaude will route to — type or paste, it echoes back): "
-        _read_line 0; _ep=$_rl_out
+        if [ -n "$_d_ep" ]; then prompt "endpoint URL [$(_asc "$_d_ep")]: "
+        else prompt "endpoint URL (the Anthropic-compatible server qlaude will route to — type or paste, it echoes back): "; fi
+        _read_line 0; _ep=${_rl_out:-$_d_ep}
     fi
     # dogfood 2026-11-17: a typed trailing /v1 doubled the probe path → false 'unreachable', raw value saved. Normalize like parse does, BEFORE probe.
     _ep=${_ep%/}
     case $_ep in */v1) _ep=${_ep%/v1} ;; esac
     [ -n "$(printf '%s' "$_ep" | tr -d '[:space:]')" ] || { err "endpoint required — empty endpoint would break every launch"; usage_setup >&2; return 1; }
+    if [ -n "$_ed" ] && [ "$_ep" != "$_f_ep" ]; then # the stored token belongs to the OLD server: never send it to this one
+        _epc=1; [ -n "$_e_tok" ] || _tok=''
+    elif [ -n "$_ed$_y" ] && [ -z "$_tok$_tok_stdin" ] && [ "$_ep" = "$_f_ep" ]; then _tok=$(token_resolve) && _tok_kc=1 # macOS: lives in the Keychain, stays there
+    fi
     # token before probe, never echoed (C9). tty+stdin-flag still hides; plain read keeps newline-less final line.
     if [ -n "$_tok_stdin" ]; then if [ -t 0 ]; then prompt "token via stdin (paste; shown as *, stored 0600, never printed): "; _read_line 1; _tok=$_rl_out; else IFS= read -r _tok; fi; fi
     if [ -z "$_tok" ] && [ -t 0 ]; then
@@ -388,8 +404,16 @@ cmd_setup() {
         # multiple get a numbered menu (Enter = 1). Digits validated BEFORE sed (no address-0
         # spam, no injection); out-of-range complains visibly then takes 1 (rustup idiom).
         # No arrow picker: POSIX has no timed read — a bare Esc would stall the loop.
+        [ -z "$_epc" ] || printf '%s\n' "$_ids" | grep -qxF -e "$_d_md" || _d_md='' # new server lacks the old model: no Enter default
         _idn=0; [ -n "$_ids" ] && _idn=$(printf '%s\n' "$_ids" | grep -c .)
-        if [ "$_idn" -eq 1 ]; then _md=$(printf '%s\n' "$_ids" | grep . | sed -n 1p); prompt "model — 1 discovered; Enter accepts $(_asc "$_md") (or type another id): "; _read_line 0; [ -n "$_rl_out" ] && _md=$_rl_out
+        if [ -n "$_d_md" ]; then # edit: a typo must never switch models, so every miss keeps the current one
+            _i=0; [ "$_idn" -eq 0 ] || printf '%s\n' "$_ids" | grep . | while IFS= read -r _id; do
+                _i=$((_i + 1)); _cur=''; [ "$_id" != "$_d_md" ] || _cur=' (current)'; err "  $_i) $(_asc "$_id")$_cur"; done
+            prompt "model — number or id [$(_asc "$_d_md")]: "; _read_line 0; _md=$(printf '%s' "$_rl_out" | tr -d ' '); _md=${_md:-$_d_md}
+            case $_md in "$_d_md" | [!0-9[-]* | [0-9]*[!0-9]*) ;; *) # not an id: a number, or stray keys (-1, an arrow's "[A")
+                _n=$_md; _md=''; case $_n in 0* | *[!0-9]* | ??????*) ;; *) _md=$(printf '%s\n' "$_ids" | grep . | sed -n "${_n}p") ;; esac
+                [ -n "$_md" ] || { err "not one of the listed numbers — keeping $(_asc "$_d_md")"; _md=$_d_md; } ;; esac
+        elif [ "$_idn" -eq 1 ]; then _md=$(printf '%s\n' "$_ids" | grep . | sed -n 1p); prompt "model — 1 discovered; Enter accepts $(_asc "$_md") (or type another id): "; _read_line 0; [ -n "$_rl_out" ] && _md=$_rl_out
         elif [ "$_idn" -gt 1 ]; then
             err "pick by number (Enter = 1, the id is saved as shown):"
             _i=0; printf '%s\n' "$_ids" | grep . | while IFS= read -r _id; do _i=$((_i + 1)); err "  $_i) $(_asc "$_id")"; done
@@ -409,14 +433,14 @@ cmd_setup() {
         return 1
     fi
     # §5.4 questions — only when still unset and interactive; -y keeps flags.
-    if [ -z "$_ct" ] && [ -z "$_y" ] && [ -t 0 ]; then prompt "context window tokens (= your server's --max-model-len; Enter = 262144): "; _read_line 0; _ctv=$_rl_out; [ -n "$_ctv" ] && _ct="$_ctv"; fi
+    if [ -z "$_ct" ] && [ -z "$_y" ] && [ -t 0 ]; then prompt "context window tokens for $(_asc "$_md") (= your server's --max-model-len; Enter = ${_d_ct:-262144}): "; _read_line 0; _ctv=$_rl_out; [ -n "$_ctv" ] && _ct="$_ctv"; fi
     if [ -z "$_ct" ]; then
         [ -n "$_y" ] && err "warning: --context not set — verify it against your server's max-model-len; defaulting to 262144"
-        _ct=262144
+        _ct=${_d_ct:-262144}
     fi
-    if [ -z "$_ef" ] && [ -z "$_y" ] && [ -t 0 ]; then prompt "reasoning effort low/medium/xhigh ('high' is mapped for you; Enter = medium): "; _read_line 0; _efv=$_rl_out; [ -n "$_efv" ] && _ef="$_efv"; fi
+    if [ -z "$_ef" ] && [ -z "$_y" ] && [ -t 0 ]; then prompt "reasoning effort low/medium/xhigh ('high' is mapped for you; Enter = ${_d_ef:-medium}): "; _read_line 0; _efv=$_rl_out; [ -n "$_efv" ] && _ef="$_efv"; fi
     _tty_restore  # last read is done — hand the tty back (EXIT traps do not cross the later exec)
-    _ef=${_ef:-medium}
+    _ef=${_ef:-${_d_ef:-medium}}
     case $_ef in high) _ef=xhigh; err "note: 'high' is Claude Code's name; your server rejects it — saved 'xhigh' (README reasoning-effort row)" ;; low | medium | xhigh) ;; *) err "effort not accepted by your server — see README row 'Unexpected reasoning effort'; re-run setup with low, medium or xhigh ('high' is mapped for you)"; return 1 ;; esac  # a16: vLLM enum low|medium|xhigh (README row); rejected values 400 every request later
     case $_ct in '' | *[!0-9]*) err "context must be digits — your server's max-model-len (README context row)"; return 1 ;; esac
     # save 0600, atomic (temp + mv, §5.4)
@@ -425,7 +449,19 @@ cmd_setup() {
         return "$EXIT_PREREQ"
     fi  # C6 §5.4: macOS token → Keychain via STDIN (never argv, G4); locked/odd keychain degrades to the 0600 file with a note.
     _kc=0
-    if [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1; then
+    if [ -n "$_epc" ] && [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1; then
+        # token_resolve prefers the Keychain: the old server's item would be sent to the new endpoint. Only
+        # exit 44 (errSecItemNotFound) means absent — a locked Keychain fails otherwise and unlocks later.
+        security find-generic-password -s qlaude >/dev/null 2>&1; _krc=$?
+        if [ "$_krc" -ne 44 ]; then
+            security delete-generic-password -s qlaude >/dev/null 2>&1
+            security find-generic-password -s qlaude >/dev/null 2>&1; _krc=$?
+            [ "$_krc" -eq 44 ] || { err "could not remove the old server's token from the macOS Keychain (locked?) — nothing saved; run: security unlock-keychain, then: qlaude setup"; return "$EXIT_PREREQ"; }
+            err "removed the old server's token from the macOS Keychain"
+        fi
+    fi
+    if [ -n "$_tok_kc" ]; then _kc=1; err "token unchanged (macOS Keychain)"
+    elif [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1; then
         _u=${USER:-$(id -un 2>/dev/null)}
         if ( : >/dev/tty ) 2>/dev/null; then
             # wiz (real macOS run): security(1) -w reads the secret via getpass on /dev/tty — piped
