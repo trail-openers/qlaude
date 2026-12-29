@@ -36,6 +36,9 @@ base="http://127.0.0.1:$(cat "$tmp/multi.port")"
 mkdir -p "$tmp/bin" "$tmp/conf"
 printf '#!/bin/sh\ncase "$*" in --version) echo fake-claude 0.0.0;; *) echo OK; esac\n' >"$tmp/bin/claude"
 chmod +x "$tmp/bin/claude"
+# never the real macOS Keychain: these cases would delete a developer's own item
+printf '#!/bin/sh\necho Linux\n' >"$tmp/bin/uname"
+chmod +x "$tmp/bin/uname"
 printf 'appended prompt body\n' >"$tmp/conf/SYSTEM-PROMPT.md"
 cf="$tmp/conf/config.env"
 _envep=QLAUDE_STUB=1 # extra child env, overridden by one case below
@@ -50,7 +53,7 @@ edit() { # feed (printf format) [setup args...] — runs setup on a pty
     _feed=$1; shift
     # shellcheck disable=SC2059  # the feed IS the format (\n escapes)
     printf "$_feed" | python3 -c '
-import os, pty, sys, time
+import os, pty, select, sys, time
 inp = os.read(0, 65536)
 pid, fd = pty.fork()
 if pid == 0:
@@ -63,6 +66,8 @@ except OSError:
 out = b""
 t0 = time.time()
 while time.time() - t0 < 20:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
     try:
         b = os.read(fd, 4096)
     except OSError:
@@ -102,6 +107,15 @@ seed beta-two
 edit '\n9\n\n\n'
 has QLAUDE_MODEL=beta-two; t "edit: number not on the list keeps the current model" $?
 grep -qF 'not one of the listed numbers' "$tmp/out"; t "edit: and says so" $?
+
+seed beta-two
+edit '\n 1 \n\n\n'
+has QLAUDE_MODEL=alpha-one; t "edit: spaces around the number are ignored" $?
+for _bad in '-1' '\033[A'; do
+    seed beta-two
+    edit "\n$_bad\n\n\n"
+    has QLAUDE_MODEL=beta-two; t "edit: stray input '$_bad' keeps the current model" $?
+done
 
 # --- unlisted ids
 seed hidden-route
@@ -150,6 +164,6 @@ edit '' --model beta-two
 has QLAUDE_MODEL=beta-two && ! grep -qF 'endpoint URL' "$tmp/out"; t "flags: --model asks nothing" $?
 seed alpha-one
 edit '' -y
-cmp -s "$cf" "$tmp/before" && ! grep -qF 'endpoint URL' "$tmp/out"; t "-y: asks nothing, config identical" $?
+cmp -s "$cf" "$tmp/before" && grep -qF 'saved ' "$tmp/out" && ! grep -qF 'endpoint URL' "$tmp/out"; t "-y: asks nothing, config identical" $?
 
 exit "$fail"

@@ -379,7 +379,7 @@ cmd_setup() {
     [ -n "$(printf '%s' "$_ep" | tr -d '[:space:]')" ] || { err "endpoint required — empty endpoint would break every launch"; usage_setup >&2; return 1; }
     if [ -n "$_ed" ] && [ "$_ep" != "$_f_ep" ]; then # the stored token belongs to the OLD server: never send it to this one
         _epc=1; [ -n "$_e_tok" ] || _tok=''
-    elif [ -n "$_ed" ] && [ -z "$_tok" ]; then _tok=$(token_resolve) && _tok_kc=1 # macOS: lives in the Keychain, stays there
+    elif [ -n "$_ed$_y" ] && [ -z "$_tok$_tok_stdin" ] && [ "$_ep" = "$_f_ep" ]; then _tok=$(token_resolve) && _tok_kc=1 # macOS: lives in the Keychain, stays there
     fi
     # token before probe, never echoed (C9). tty+stdin-flag still hides; plain read keeps newline-less final line.
     if [ -n "$_tok_stdin" ]; then if [ -t 0 ]; then prompt "token via stdin (paste; shown as *, stored 0600, never printed): "; _read_line 1; _tok=$_rl_out; else IFS= read -r _tok; fi; fi
@@ -409,9 +409,9 @@ cmd_setup() {
         if [ -n "$_d_md" ]; then # edit: a typo must never switch models, so every miss keeps the current one
             _i=0; [ "$_idn" -eq 0 ] || printf '%s\n' "$_ids" | grep . | while IFS= read -r _id; do
                 _i=$((_i + 1)); _cur=''; [ "$_id" != "$_d_md" ] || _cur=' (current)'; err "  $_i) $(_asc "$_id")$_cur"; done
-            prompt "model — number or id [$(_asc "$_d_md")]: "; _read_line 0; _md=${_rl_out:-$_d_md}
-            case $_md in "$_d_md" | *[!0-9]*) ;; *)
-                _n=$_md; _md=''; case $_n in 0* | ??????*) ;; *) _md=$(printf '%s\n' "$_ids" | grep . | sed -n "${_n}p") ;; esac
+            prompt "model — number or id [$(_asc "$_d_md")]: "; _read_line 0; _md=$(printf '%s' "$_rl_out" | tr -d ' '); _md=${_md:-$_d_md}
+            case $_md in "$_d_md" | [!0-9[-]* | [0-9]*[!0-9]*) ;; *) # not an id: a number, or stray keys (-1, an arrow's "[A")
+                _n=$_md; _md=''; case $_n in 0* | *[!0-9]* | ??????*) ;; *) _md=$(printf '%s\n' "$_ids" | grep . | sed -n "${_n}p") ;; esac
                 [ -n "$_md" ] || { err "not one of the listed numbers — keeping $(_asc "$_d_md")"; _md=$_d_md; } ;; esac
         elif [ "$_idn" -eq 1 ]; then _md=$(printf '%s\n' "$_ids" | grep . | sed -n 1p); prompt "model — 1 discovered; Enter accepts $(_asc "$_md") (or type another id): "; _read_line 0; [ -n "$_rl_out" ] && _md=$_rl_out
         elif [ "$_idn" -gt 1 ]; then
@@ -449,12 +449,16 @@ cmd_setup() {
         return "$EXIT_PREREQ"
     fi  # C6 §5.4: macOS token → Keychain via STDIN (never argv, G4); locked/odd keychain degrades to the 0600 file with a note.
     _kc=0
-    if [ -n "$_epc" ] && [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1 && \
-        [ -n "$(security find-generic-password -s qlaude -w 2>/dev/null)" ]; then
-        # token_resolve prefers the Keychain: the old server's item would be sent to the new endpoint.
-        security delete-generic-password -s qlaude >/dev/null 2>&1
-        [ -z "$(security find-generic-password -s qlaude -w 2>/dev/null)" ] || { err "could not remove the old server's token from the macOS Keychain — nothing saved; run: security delete-generic-password -s qlaude, then: qlaude setup"; return "$EXIT_PREREQ"; }
-        err "removed the old server's token from the macOS Keychain"
+    if [ -n "$_epc" ] && [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1; then
+        # token_resolve prefers the Keychain: the old server's item would be sent to the new endpoint. Only
+        # exit 44 (errSecItemNotFound) means absent — a locked Keychain fails otherwise and unlocks later.
+        security find-generic-password -s qlaude >/dev/null 2>&1; _krc=$?
+        if [ "$_krc" -ne 44 ]; then
+            security delete-generic-password -s qlaude >/dev/null 2>&1
+            security find-generic-password -s qlaude >/dev/null 2>&1; _krc=$?
+            [ "$_krc" -eq 44 ] || { err "could not remove the old server's token from the macOS Keychain (locked?) — nothing saved; run: security unlock-keychain, then: qlaude setup"; return "$EXIT_PREREQ"; }
+            err "removed the old server's token from the macOS Keychain"
+        fi
     fi
     if [ -n "$_tok_kc" ]; then _kc=1; err "token unchanged (macOS Keychain)"
     elif [ "$(uname)" = Darwin ] && command -v security >/dev/null 2>&1; then

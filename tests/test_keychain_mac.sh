@@ -40,7 +40,7 @@ mk_shim_dir() { # $1=dir $2=ok|bad
         printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$SEC_CALLS"' \
             'case "$1" in' \
             'add-generic-password) cat >> "$SEC_STDIN"; exit 0;;' \
-            'find-generic-password) [ -f "$SEC_STDIN" ] && head -1 "$SEC_STDIN"; exit 0;;' \
+            'find-generic-password) [ -f "$SEC_STDIN" ] || exit 44; head -1 "$SEC_STDIN"; exit 0;;' \
             'delete-generic-password) exit 0;;' \
             'esac' 'exit 0' >"$1/security"
     else
@@ -129,7 +129,7 @@ t "interactive: token landed in the announced 0600 config file" 0 $st
 
 # --- edit mode: the launcher reads the Keychain BEFORE the file, so an item
 # entered for the old server would be sent to a newly typed endpoint.
-_edit_mac() { # shim-dir feed-format — bare re-setup on a pty, item preloaded
+_edit_mac() { # shim-dir feed-format [setup args...] — bare re-setup on a pty, item preloaded
     mkdir -p "$tmp/ced"
     printf 'appended prompt body\n' >"$tmp/ced/SYSTEM-PROMPT.md"
     printf 'QLAUDE_ENDPOINT=http://127.0.0.1:1\nQLAUDE_MODEL=stub-model\nQLAUDE_AUTH=bearer\nQLAUDE_CONTEXT_TOKENS=1000\nQLAUDE_EFFORT=low\nQLAUDE_CLAUDE_BIN=claude\n' >"$tmp/ced/config.env"
@@ -137,9 +137,10 @@ _edit_mac() { # shim-dir feed-format — bare re-setup on a pty, item preloaded
     cp "$tmp/ced/config.env" "$tmp/ced.before"
     printf 'old-keychain-token\n' >"$tmp/sec.ed"
     : >"$tmp/calls.ed"
+    _shim=$1 _feed=$2; shift 2
     # shellcheck disable=SC2059  # the feed IS the format (\n escapes)
-    printf "$2" | python3 -c '
-import os, pty, sys, time
+    printf "$_feed" | python3 -c '
+import os, pty, select, sys, time
 inp = os.read(0, 65536)
 pid, fd = pty.fork()
 if pid == 0:
@@ -148,6 +149,8 @@ time.sleep(0.4)
 os.write(fd, inp)
 t0 = time.time()
 while time.time() - t0 < 20:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
     try:
         b = os.read(fd, 4096)
     except OSError:
@@ -155,10 +158,10 @@ while time.time() - t0 < 20:
     if not b:
         break
     sys.stdout.buffer.write(b)
-' env -i PATH="$1:$tmp/bin:/usr/bin:/bin" HOME="$tmp" QLAUDE_STUB=1 \
+' env -i PATH="$_shim:$tmp/bin:/usr/bin:/bin" HOME="$tmp" QLAUDE_STUB=1 \
         QLAUDE_CONFIG_DIR="$tmp/ced" QLAUDE_INSTALL_DIR="$tmp/bin" \
         SEC_CALLS="$tmp/calls.ed" SEC_STDIN="$tmp/sec.ed" \
-        sh "$tool" setup >"$tmp/ed.out" 2>&1 || true
+        sh "$tool" setup "$@" >"$tmp/ed.out" 2>&1 || true
 }
 mk_shim_dir "$tmp/macdel" ok
 # shellcheck disable=SC2016  # shim body quotes intentional (runtime vars)
@@ -173,5 +176,18 @@ t "edit, endpoint changed: item that will not go away aborts, nothing saved" 0 $
 _edit_mac "$tmp/macdel" '\n\n\n\n'
 if cmp -s "$tmp/ced/config.env" "$tmp/ced.before" && [ -s "$tmp/sec.ed" ] && grep -q 'saved ' "$tmp/ed.out"; then st=0; else st=1; fi
 t "edit, endpoint kept: token stays in the Keychain, never copied to the file" 0 $st
+# A locked Keychain cannot answer (any exit but 44, "not found"): the old token
+# would resurface once unlocked, so "cannot tell" must not count as "absent".
+mkdir -p "$tmp/maclock"; cp "$tmp/macok/uname" "$tmp/maclock/uname"
+# shellcheck disable=SC2016  # shim body quotes intentional (runtime vars)
+printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$*" >> "$SEC_CALLS"' 'exit 36' >"$tmp/maclock/security"
+chmod +x "$tmp/maclock/security"
+_edit_mac "$tmp/maclock" "$base\n$QLAUDE_CI_TOKEN\n\n\n\n"
+if cmp -s "$tmp/ced/config.env" "$tmp/ced.before" && grep -q 'could not remove' "$tmp/ed.out"; then st=0; else st=1; fi
+t "edit, endpoint changed: locked Keychain aborts, nothing saved" 0 $st
+# installer updates run setup -y: a Keychain-only token must not be asked for
+_edit_mac "$tmp/macdel" '' -y
+if cmp -s "$tmp/ced/config.env" "$tmp/ced.before" && grep -q 'saved ' "$tmp/ed.out" && ! grep -q 'token for' "$tmp/ed.out"; then st=0; else st=1; fi
+t "-y with a Keychain-only token: nothing asked, config identical" 0 $st
 
 exit "$fail"
