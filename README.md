@@ -104,6 +104,10 @@ anything after `--`:
 qlaude -- -p "Reply with exactly: OK" --max-turns 1
 ```
 
+To switch model or server, run `qlaude setup` again: it asks for each
+setting and Enter keeps the current one. A new server also needs its own
+token. To change only the model: `qlaude setup --model my-model`.
+
 Skipped or Ctrl-C'd the interview? Rerun with `~/.local/bin/qlaude setup`.
 In scripts and CI the installer only installs; configure explicitly,
 feeding the token over stdin — never as an argument (in CI, from your

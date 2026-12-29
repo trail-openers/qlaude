@@ -127,4 +127,51 @@ if grep -qF "$QLAUDE_CI_TOKEN" "$tmp/cint/config.env" \
     && [ "$(stat -c '%a' "$tmp/cint/config.env" 2>/dev/null || stat -f '%Lp' "$tmp/cint/config.env")" = 600 ]; then st=0; else st=1; fi
 t "interactive: token landed in the announced 0600 config file" 0 $st
 
+# --- edit mode: the launcher reads the Keychain BEFORE the file, so an item
+# entered for the old server would be sent to a newly typed endpoint.
+_edit_mac() { # shim-dir feed-format — bare re-setup on a pty, item preloaded
+    mkdir -p "$tmp/ced"
+    printf 'appended prompt body\n' >"$tmp/ced/SYSTEM-PROMPT.md"
+    printf 'QLAUDE_ENDPOINT=http://127.0.0.1:1\nQLAUDE_MODEL=stub-model\nQLAUDE_AUTH=bearer\nQLAUDE_CONTEXT_TOKENS=1000\nQLAUDE_EFFORT=low\nQLAUDE_CLAUDE_BIN=claude\n' >"$tmp/ced/config.env"
+    chmod 600 "$tmp/ced/config.env"
+    cp "$tmp/ced/config.env" "$tmp/ced.before"
+    printf 'old-keychain-token\n' >"$tmp/sec.ed"
+    : >"$tmp/calls.ed"
+    # shellcheck disable=SC2059  # the feed IS the format (\n escapes)
+    printf "$2" | python3 -c '
+import os, pty, sys, time
+inp = os.read(0, 65536)
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+time.sleep(0.4)
+os.write(fd, inp)
+t0 = time.time()
+while time.time() - t0 < 20:
+    try:
+        b = os.read(fd, 4096)
+    except OSError:
+        break
+    if not b:
+        break
+    sys.stdout.buffer.write(b)
+' env -i PATH="$1:$tmp/bin:/usr/bin:/bin" HOME="$tmp" QLAUDE_STUB=1 \
+        QLAUDE_CONFIG_DIR="$tmp/ced" QLAUDE_INSTALL_DIR="$tmp/bin" \
+        SEC_CALLS="$tmp/calls.ed" SEC_STDIN="$tmp/sec.ed" \
+        sh "$tool" setup >"$tmp/ed.out" 2>&1 || true
+}
+mk_shim_dir "$tmp/macdel" ok
+# shellcheck disable=SC2016  # shim body quotes intentional (runtime vars)
+sed 's/delete-generic-password) exit 0/delete-generic-password) rm -f "$SEC_STDIN"; exit 0/' \
+    "$tmp/macok/security" >"$tmp/macdel/security"
+_edit_mac "$tmp/macdel" "$base\n$QLAUDE_CI_TOKEN\n\n\n\n"
+if grep -q '^delete-generic-password' "$tmp/calls.ed" && grep -qF "QLAUDE_TOKEN=$QLAUDE_CI_TOKEN" "$tmp/ced/config.env"; then st=0; else st=1; fi
+t "edit, endpoint changed: old server's Keychain item removed, new token saved" 0 $st
+_edit_mac "$tmp/macok" "$base\n$QLAUDE_CI_TOKEN\n\n\n\n" # delete is a no-op here
+if cmp -s "$tmp/ced/config.env" "$tmp/ced.before" && grep -q 'could not remove' "$tmp/ed.out"; then st=0; else st=1; fi
+t "edit, endpoint changed: item that will not go away aborts, nothing saved" 0 $st
+_edit_mac "$tmp/macdel" '\n\n\n\n'
+if cmp -s "$tmp/ced/config.env" "$tmp/ced.before" && [ -s "$tmp/sec.ed" ] && grep -q 'saved ' "$tmp/ed.out"; then st=0; else st=1; fi
+t "edit, endpoint kept: token stays in the Keychain, never copied to the file" 0 $st
+
 exit "$fail"
