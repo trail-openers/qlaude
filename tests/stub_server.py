@@ -8,6 +8,7 @@ negative-path asserts)."""
 import json
 import os
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TOKEN = os.environ.get("QLAUDE_CI_TOKEN", "qlaude-ci-dummy-token-8f31")
@@ -68,6 +69,7 @@ class Stub(BaseHTTPRequestHandler):
         # Reasoning model (#117, shape measured on a live vLLM server): thinking
         # is billed first, so a small max_tokens ends before any text block.
         content, stop = [{"type": "text", "text": text}], "end_turn"
+        time.sleep(int(os.environ.get("QLAUDE_STUB_DELAY") or "0"))
         need = int(os.environ.get("QLAUDE_STUB_THINK_TOKENS") or "0")
         if need:
             think = {"type": "thinking", "thinking": "hm", "signature": "s"}

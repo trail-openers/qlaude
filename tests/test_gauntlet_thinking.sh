@@ -64,8 +64,20 @@ has '^PASS 1 messages: .*thinking'; t "thinking-only reply: PASS 1 says so" $?
 FAKE_BODY='{"type":"message","content":[],"note":"thinking"}' doc
 [ "$rc" -eq 3 ]; t "200 without text or thinking block: exit 3" $?
 has '^FAIL 1 messages'; t "200 without text or thinking block: FAIL 1" $?
+FAKE_BODY='{"error":{"type":"thinking","message":"no"},"content":[]}' doc
+[ "$rc" -eq 3 ]; t "a thinking type outside the content list does not count: exit 3" $?
+FAKE_BODY='{"content": [
+  {"type": "thinking", "thinking": "a } b"}
+]}' doc
+has '^PASS 1 messages: .*thinking'; t "  anti-vacuous: a pretty-printed thinking block does" $?
 
 # 4. a slow model is not a dead host: long total bound, short connect bound.
+QLAUDE_STUB_DELAY=16
+export QLAUDE_STUB_DELAY
+stub 0
+unset QLAUDE_STUB_DELAY
+doc
+has '^PASS 1 messages'; t "a reply after 16 s still passes" $?
 grep -qE -- '-m 120( |$)' "$tmp/curl.argv"; t "step 1 curl: 120 s for the reply" $?
 grep -qE -- '--connect-timeout 10( |$)' "$tmp/curl.argv"; t "step 1 curl: 10 s to connect" $?
 
