@@ -183,12 +183,14 @@ _auth_hdr_line() { case ${QLAUDE_AUTH:-bearer} in api-key) printf 'header = "x-a
 # step1_messages — README verify-curl over curl stdin config (C6); $1=1 allows the one 404 auto-fix.
 step1_messages() {
     [ -n "${_G_TOK:-}" ] || { gline FAIL 1 messages "no token configured → run: qlaude setup"; return "$EXIT_AUTH"; }
-    _s=$(curl -s -m 15 --config - <<EOF 2>/dev/null
+    # #117: a reasoning model spends output tokens on thinking first, and a hot-swap server may load it
+    # now — room and time for a real answer; the connect bound is what catches a dead host quickly.
+    _s=$(curl -s --connect-timeout 10 -m 120 --config - <<EOF 2>/dev/null
 url = "$QLAUDE_ENDPOINT/v1/messages"
 header = "content-type: application/json"
 header = "anthropic-version: 2023-06-01"
 $(_auth_hdr_line "$_G_TOK")
-data-raw = "{\\"model\\": \\"$QLAUDE_MODEL\\", \\"max_tokens\\": 8, \\"messages\\": [{\\"role\\": \\"user\\", \\"content\\": \\"say OK\\"}]}"
+data-raw = "{\\"model\\": \\"$QLAUDE_MODEL\\", \\"max_tokens\\": 1024, \\"messages\\": [{\\"role\\": \\"user\\", \\"content\\": \\"say OK\\"}]}"
 write-out = "%{http_code}"
 silent
 EOF
@@ -199,7 +201,10 @@ EOF
             if printf '%s' "${_s%???}" | grep -q '"text"'; then
                 gline PASS 1 messages "200 with content text"; return 0
             fi
-            gline FAIL 1 messages "200 but no content[0].text → server is not speaking the Messages shape (README verify-curl row)"
+            if printf '%s' "${_s%???}" | grep -q '"type"[[:space:]]*:[[:space:]]*"thinking"'; then
+                gline PASS 1 messages "200 with a thinking block (the model used the whole test budget on thinking)"; return 0
+            fi
+            gline FAIL 1 messages "200 but no text or thinking block → server is not speaking the Messages shape (README verify-curl row)"
             return "$EXIT_AUTH" ;;
         404)
             if [ "${1:-}" = 1 ]; then gline FAIL 1 messages "404 at $(_asc "$QLAUDE_ENDPOINT")/v1/messages → /v1 path issue OR unknown model id — compare 'qlaude config' model= with your server (README Setup + failure-mode row)"; return "$EXIT_AUTH"; fi
@@ -244,9 +249,6 @@ step4_info() { # informational only, never fails (spec §5.5)
         gline WARN 4 proxy "HTTPS_PROXY set without NODE_USE_ENV_PROXY → Node may ignore it (README proxy row)"
         _w=1
     fi
-    [ -n "${CLAUDE_CODE_BG_CLASSIFIER_MODEL:-}" ] || {
-        gline WARN 4 classifier "classifier model unset — the launcher exports it; only manual-env users can hit this"
-        _w=1; }
     [ -n "$_w" ] || gline PASS 4 info "no informational issues"
     return 0
 }

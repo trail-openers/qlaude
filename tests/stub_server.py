@@ -56,12 +56,21 @@ class Stub(BaseHTTPRequestHandler):
                 c = msg.get("content", "")
                 text = c if isinstance(c, str) else str(c)
                 break
+        # Reasoning model (#117, shape measured on a live vLLM server): thinking
+        # is billed first, so a small max_tokens ends before any text block.
+        content, stop = [{"type": "text", "text": text}], "end_turn"
+        need = int(os.environ.get("QLAUDE_STUB_THINK_TOKENS") or "0")
+        if need:
+            think = {"type": "thinking", "thinking": "hm", "signature": "s"}
+            content = [think] + content
+            if req.get("max_tokens", 0) < need:
+                content, stop = [think], "max_tokens"
         self._send(200, {
             "id": "stub-msg-1",
             "type": "message",
             "role": "assistant",
-            "content": [{"type": "text", "text": text}],
-            "stop_reason": "end_turn",
+            "content": content,
+            "stop_reason": stop,
             "stop_sequence": None,
             "usage": {"input_tokens": 1, "output_tokens": 2,
                       "cache_read_input_tokens": 0,
