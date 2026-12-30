@@ -201,8 +201,8 @@ EOF
             if printf '%s' "${_s%???}" | grep -q '"text"'; then
                 gline PASS 1 messages "200 with content text"; return 0
             fi
-            if printf '%s' "${_s%???}" | grep -q '"type"[[:space:]]*:[[:space:]]*"thinking"'; then
-                gline PASS 1 messages "200 with a thinking block (the model used the whole test budget on thinking)"; return 0
+            if printf '%s' "${_s%???}" | tr -d '\n' | grep -q '"content"[[:space:]]*:[[:space:]]*\[[[:space:]]*{[^}]*"type"[[:space:]]*:[[:space:]]*"thinking"'; then
+                gline PASS 1 messages "200 with a thinking block and no text yet"; return 0
             fi
             gline FAIL 1 messages "200 but no text or thinking block → server is not speaking the Messages shape (README verify-curl row)"
             return "$EXIT_AUTH" ;;
