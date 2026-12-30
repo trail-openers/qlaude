@@ -182,7 +182,7 @@ step0_prereq() {
     _sp=$(prompt_path)
     if [ -n "${QLAUDE_SYSTEM_PROMPT:-}" ] && [ -n "$_sp" ] && ! { [ -f "$_sp" ] && [ -s "$_sp" ]; }; then
         gline FAIL 0 prereqs "$(_asc "$_sp") missing/empty → fix QLAUDE_SYSTEM_PROMPT (an absolute path, or off)"; return "$EXIT_PREREQ"; fi
-    [ -z "$_sp" ] || [ -s "$_sp" ] || {
+    [ -z "$_sp" ] || { [ -f "$_sp" ] && [ -s "$_sp" ]; } || {
         gline FAIL 0 prereqs "SYSTEM-PROMPT.md missing/empty → re-run the installer (README Quickstart one-liner); qlaude setup does not create this file"
         return "$EXIT_PREREQ"; }
     gline PASS 0 prereqs "all found"; return 0
@@ -501,7 +501,12 @@ cmd_setup() {
         done
     elif [ -n "$_lim" ]; then _ct=$_lim; err "context window: $_ct tokens (reported by the server)"
     fi
-    if [ -z "$_ct" ]; then err "no context window for $(_asc "$_md"): the server does not report one — nothing saved; run setup again with --context <tokens> (vLLM: --max-model-len)"; return 1; fi
+    if [ -z "$_ct" ] && [ -n "$_y" ] && [ -f "$_cf" ] && [ -z "$_new" ]; then # an installer update must not fail on a config that launches
+        _ct=262144; err "warning: no context window saved or reported — keeping the launcher's default, 262144; set yours with --context"
+    elif [ -z "$_ct" ]; then
+        [ -n "$_lim" ] || err "the server does not report a context window for $(_asc "$_md") (vLLM: --max-model-len)"
+        err "no context window given — nothing saved; run setup again, or add --context <tokens>"; return 1
+    fi
     if [ -z "$_ef" ] && [ -n "$_ask" ] && [ -z "$_re" ]; then prompt "reasoning effort low/medium/high/xhigh/max (Enter = ${_d_ef:-medium}): "; _read_line 0; _ef=$_rl_out; fi
     _tty_restore  # last read is done — hand the tty back (EXIT traps do not cross the later exec)
     _ef=${_ef:-${_d_ef:-medium}}

@@ -44,7 +44,9 @@ this was one model served under another model's name.
   answers "say OK"; that can cost some output tokens.
 - **A changed model or endpoint** drops the saved context window and effort.
 - **`-y`** keeps saved values when nothing changed. Otherwise, if no limit is
-  reported, it saves nothing and asks for `--context`: no guessed number.
+  reported, it saves nothing and asks for `--context`: no guessed number. An
+  unchanged config without a saved window keeps the launcher's 262144 default,
+  with a warning, so that an installer update never breaks it.
 - **Behavior prompt:** `QLAUDE_SYSTEM_PROMPT` (config.env or environment) is
   unset for the shipped file, `off` for none, or an absolute path. Setup keeps
   this key and `QLAUDE_AUTO_MODE_SERVER` when it rewrites `config.env`.

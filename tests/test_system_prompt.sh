@@ -67,6 +67,10 @@ t "missing own file: doctor names the file and the setting" $?
 q launch hello
 arg hello && grep -qF /nonexistent/p.md "$tmp/out"; t "missing own file: launch continues with a note" $?
 
+mv "$tmp/conf/SYSTEM-PROMPT.md" "$tmp/sp"; mkdir "$tmp/conf/SYSTEM-PROMPT.md"
+conf; q doctor
+[ "$rc" -eq 2 ]; t "a directory in place of the shipped file: doctor says so" $?
+rmdir "$tmp/conf/SYSTEM-PROMPT.md"; mv "$tmp/sp" "$tmp/conf/SYSTEM-PROMPT.md"
 conf "QLAUDE_SYSTEM_PROMPT=$tmp"; q launch hello
 arg hello && ! arg --append-system-prompt-file; t "a directory is not a prompt file: not appended" $?
 q doctor

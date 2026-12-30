@@ -137,6 +137,10 @@ seed "$silent" one 1000 low
 tty_setup '\n2\n\n\n\n'
 cmp -s "$cf" "$tmp/before" && said 'nothing saved'; t "silent server: no answer in three tries saves nothing and says so" $?
 
+seed "$listed" big 524288 low
+tty_setup '\nbig\nx\ny\nz\n'
+cmp -s "$cf" "$tmp/before" && said 'nothing saved' && ! said 'does not report'; t "three non-numbers: stops without blaming the server" $?
+
 # --- flags on a terminal: --model alone still asks nothing
 seed "$listed" big 524288 xhigh
 tty_setup '' --model big-mini
@@ -151,6 +155,10 @@ seed "$listed" big 1000 max
 unattended
 cmp -s "$cf" "$tmp/before"; t "-y, same model: config identical" $?
 [ "$rc" -eq 0 ] && oversized 0; t "-y, same model: no oversized request" $?
+seed "$silent" one 1000 low
+grep -v CONTEXT "$tmp/before" >"$cf" # hand-written config, installer update
+unattended
+[ "$rc" -eq 0 ] && has QLAUDE_CONTEXT_TOKENS=262144 && said 'warning: .*--context'; t "-y, same model, none saved or reported: writes down the launcher's default, warns" $?
 seed "$silent" one 1000 low
 unattended --model two
 [ "$rc" -ne 0 ] && cmp -s "$cf" "$tmp/before" && said '\-\-context'; t "-y, new model, nothing reported: stops, names --context, saves nothing" $?
