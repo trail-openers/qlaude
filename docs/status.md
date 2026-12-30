@@ -3,7 +3,7 @@
 [← Back to the README](../README.md)
 
 This guide was verified November 2026 on Linux and macOS — one server,
-one model: Claude Code 2.1.325 + vLLM 0.33, Anthropic route with bearer
+one Qwen model: Claude Code 2.1.325 + vLLM 0.33, Anthropic route with bearer
 auth, interactive mode and `-p` mode, tool use included. The installer,
 wizard and self-test run in CI on both Linux and macOS runners against a
 local stub (a fake server built for the tests, answering with canned
@@ -22,6 +22,12 @@ on the same host does exactly that). The engine build is a rolling image,
 not a pinned one, and reasoning models spend part of every reply's token
 budget on thinking, so very small `max_tokens` can return no text.
 
+A third check, 2026-12-30 on Linux: the five `qlaude doctor` checks with
+Claude Code 2.1.358 against a self-hosted vLLM serving a Mistral model that
+thinks before it answers. The server accepted all five effort levels, and its
+model list carried no context limit; setup read the limit from the error to
+one oversized request. Doctor and setup only, no long interactive session.
+
 Auto mode: the suppression differential is verified November 2026 on the
 CI-pinned CLI (2.1.325) against the local stub — the hard leg (the
 "this session isn't eligible" notice must not appear under the
@@ -33,6 +39,6 @@ terminal notice (unverified upstream); re-verification is scheduled (see
 issue #111 and its dated cutover child). See [Auto mode](auto-mode.md).
 
 `SYSTEM-PROMPT.md` (in this repo) is optional: the setup works fully
-without it. It adds rules that make an open model behave more like
-Anthropic's models inside Claude Code — see
+without it, and `QLAUDE_SYSTEM_PROMPT=off` leaves it out. It adds a few rules
+against failures seen with several models inside Claude Code — see
 [Behavior prompt](behavior-prompt.md).

@@ -304,6 +304,18 @@ else
     st=1
 fi
 t "step 2 fail: claude's error text surfaced verbatim" 0 $st
+# #118: which effort levels exist is the model's rule; a refusal must say so.
+cat >"$tmp/failbin/claude" <<'SHIM4'
+#!/bin/sh
+[ "$1" = --version ] && exit 0
+echo "API Error: 400 Unexpected reasoning effort medium. Supported types are low, high." >&2
+exit 1
+SHIM4
+_eo=$(env -i PATH="$tmp/failbin:$tmp/curlshim:/usr/bin:/bin" HOME="$tmp/poisonhome" \
+    QLAUDE_CONFIG_DIR="$conf" QLAUDE_INSTALL_DIR="$tmp/bin" CURL_LOG="$tmp/c6" CURL_STDIN="$tmp/c6" QLAUDE_STUB=1 sh "$tool" doctor 2>&1)
+if printf '%s\n' "$_eo" | grep -q "^FAIL 2 .*rejected effort 'medium'.*qlaude setup --effort" \
+    && printf '%s\n' "$_eo" | grep -q 'Supported types are low, high'; then st=0; else st=1; fi
+t "step 2 fail: a rejected effort is named with its fix and the server's list" 0 $st
 if printf '%s\n' "$out" | grep -q '^PASS 2'; then st=1; else st=0; fi
 t "step 2 fail: no false PASS 2 (anti-vacuous)" 0 $st
 # verbatim ≠ unfiltered: server-influenced claude output must not smuggle

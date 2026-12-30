@@ -1,10 +1,7 @@
 #!/bin/sh
-# Audit a16 (important): the wizard accepted effort 'high' (which the README's
-# env table — the single source of truth — says vLLM rejects with HTTP 400)
-# and any garbage for --context, saving both verbatim; the user learned only
-# at first real request. Spec §0: the wizard maps user intent onto the vLLM
-# enum. Fix: 'high'→'xhigh' with a note, low|medium|xhigh accepted, anything
-# else rejected at setup; context must be digits.
+# Audit a16: garbage for --effort or --context must be refused at setup, not at
+# the first real request. #118: the five Claude Code levels are saved as given;
+# which of them a model accepts is the model's business, never ours to rewrite.
 set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -42,19 +39,20 @@ _setup() { # confdir argv...
         --model stub-model --claude-bin "$tmp/bin/claude" "$@" 2>&1
 }
 
-# 1. 'high' is the README's documented 400 trap: must be MAPPED, not saved.
-out=$(_setup "$tmp/c1" --effort high --context 8192); rc=$?
-if [ "$rc" -eq 0 ] && grep -qx 'QLAUDE_EFFORT=xhigh' "$tmp/c1/config.env"; then st=0; else st=1; fi
-t "a16 --effort high is mapped onto the vLLM enum (saved xhigh)" 0 $st
-if printf '%s\n' "$out" | grep -qF "saved 'xhigh'"; then st=0; else st=1; fi
-t "  the mapping is announced (user learns the rename)" 0 $st
+# 1. every level is saved exactly as given (#118: 'high' used to become 'xhigh',
+# 'max' used to be refused — one model family's list applied to all).
+for _lv in low medium high xhigh max; do
+    out=$(_setup "$tmp/c1" --effort "$_lv" --context 8192); rc=$?
+    if [ "$rc" -eq 0 ] && grep -qx "QLAUDE_EFFORT=$_lv" "$tmp/c1/config.env"; then st=0; else st=1; fi
+    t "--effort $_lv is saved unchanged" 0 $st
+done
 
 # 2. garbage effort rejected at setup, config.env not written.
 out=$(_setup "$tmp/c2" --effort turbo --context 8192); rc=$?
 if [ "$rc" -ne 0 ] && ! grep -rq 'QLAUDE_EFFORT=turbo' "$tmp/c2" 2>/dev/null; then st=0; else st=1; fi
 t "a16 unknown effort rejected at setup (exit 1, not saved)" 0 $st
-if printf '%s\n' "$out" | grep -qi 'README'; then st=0; else st=1; fi
-t "  fix message points at the README row (single source of truth)" 0 $st
+if printf '%s\n' "$out" | grep -q 'low, medium, high, xhigh or max'; then st=0; else st=1; fi
+t "  fix message names the accepted levels" 0 $st
 
 # 3. garbage context rejected (digits only — README max-model-len rule).
 out=$(_setup "$tmp/c3" --effort medium --context abc); rc=$?
@@ -66,13 +64,11 @@ out=$(_setup "$tmp/c4" --effort xhigh --context 131072); rc=$?
 if [ "$rc" -eq 0 ] && grep -qx 'QLAUDE_EFFORT=xhigh' "$tmp/c4/config.env" \
     && grep -qx 'QLAUDE_CONTEXT_TOKENS=131072' "$tmp/c4/config.env"; then st=0; else st=1; fi
 t "  anti-vacuous: accepted values save unchanged" 0 $st
-case $out in *"'high' is Claude Code's name"*) st=1 ;; *) st=0 ;; esac
-t "  no mapping note when nothing was mapped" 0 $st
 
 # 5. anti-vacuous: default path unaffected (no --effort/--context under -y).
 out=$(_setup "$tmp/c5"); rc=$?
 if [ "$rc" -eq 0 ] && grep -qx 'QLAUDE_EFFORT=medium' "$tmp/c5/config.env" \
-    && grep -qx 'QLAUDE_CONTEXT_TOKENS=262144' "$tmp/c5/config.env"; then st=0; else st=1; fi
-t "  anti-vacuous: -y defaults (medium/262144) still work" 0 $st
+    && grep -qx 'QLAUDE_CONTEXT_TOKENS=131072' "$tmp/c5/config.env"; then st=0; else st=1; fi
+t "  anti-vacuous: -y defaults (medium, the reported window) still work" 0 $st
 
 exit "$fail"

@@ -169,7 +169,7 @@ sys.exit(st >> 8 if (st & 0xFF) == 0 else 1)
 }
 if command -v python3 >/dev/null 2>&1; then
     # feed: ep, token, model, Enter@context, Enter@effort
-    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n\n\n' | \
+    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n8192\n\n' | \
         _pty_run env -i PATH=/usr/bin:/bin HOME="$tmp" \
             QLAUDE_CONFIG_DIR="$tmp/pconf" QLAUDE_INSTALL_DIR="$tmp/bin" \
             sh "$tool" setup >"$tmp/pty.out" 2>&1 || true
@@ -208,7 +208,7 @@ fi
 # /bin/sh IS dash; the host /bin/sh being bash hid this until T8). Pin the
 # stty-fallback path on every host: same pty scenario with child = dash.
 if command -v python3 >/dev/null 2>&1 && command -v dash >/dev/null 2>&1; then
-    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n\n\n' | \
+    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n8192\n\n' | \
         _pty_run env -i PATH=/usr/bin:/bin HOME="$tmp" \
             QLAUDE_CONFIG_DIR="$tmp/dconf" QLAUDE_INSTALL_DIR="$tmp/bin" \
             dash "$tool" >"$tmp/dpty.out" 2>&1
@@ -265,7 +265,7 @@ time.sleep(0.15)
 os.write(fd, b"ptytoken-9x\n")
 rd(b"qlaude: model")
 os.write(fd, b"mymodel\n"); rd(b"context window")
-os.write(fd, b"\n"); rd(b"effort")
+os.write(fd, b"8192\n"); rd(b"effort")
 os.write(fd, b"\n"); rd(b"saved")
 sys.stdout.buffer.write(log)
 sys.stdout.buffer.flush()

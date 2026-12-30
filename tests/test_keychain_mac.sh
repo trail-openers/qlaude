@@ -86,7 +86,7 @@ t "headless mismatch: token never in security argv (G4)" 0 $st
 # user is TOLD where the token went and why the keychain is skipped.
 command -v python3 >/dev/null 2>&1 || { echo "SKIP interactive-skip pty test (python3 missing)"; exit "$fail"; }
 : >"$tmp/calls.int"
-printf '%s\n%s\nmymodel\n\n\n' "$base" "$QLAUDE_CI_TOKEN" | \
+printf '%s\n%s\nmymodel\n8192\n\n' "$base" "$QLAUDE_CI_TOKEN" | \
     python3 -c '
 import os, pty, sys, time
 inp = os.read(0, 65536)

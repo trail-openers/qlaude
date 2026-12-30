@@ -69,8 +69,7 @@ expected to stop suppressing the notice — whether it is then ignored or
 errors out is unconfirmed. If the notice appears, Claude Code is expected to
 fall back to its own classifier calls, billed as ordinary tokens and served
 by your model thanks to the classifier exports the launcher sets
-(`bin/qlaude:528-531` — the two classifier-model exports specifically on
-`:530`). If that fallback is not offered either, the notice says checked
+(`cmd_launch` in `bin/qlaude`). If that fallback is not offered either, the notice says checked
 actions "ask you first or don't run" — behavior stated only in the notice,
 unverified upstream.
 

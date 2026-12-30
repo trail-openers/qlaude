@@ -4,7 +4,7 @@
 # the "qlaude-always-wins" export used to squash it (Claude Code's own
 # precedence puts the env var above /effort, --effort and settings).
 # Invalid values warn naming the accepted set and fall back to config;
-# exported high maps to xhigh (server enum is low|medium|xhigh); empty
+# every Claude Code level passes unchanged (#118); empty
 # equals unset (owner ruling 2026-11-18, same reading as NO_COLOR).
 # Stand-in claude bin only — offline, never a live endpoint.
 set -u
@@ -73,12 +73,14 @@ t "exported xhigh beats QLAUDE_EFFORT=medium" 0 $?
 if grep -qx 'CLAUDE_CODE_EFFORT_LEVEL=medium' "$tmp/env"; then st=1; else st=0; fi
 t "  config value does not also appear" 0 $st
 
-# 3. Exported high maps to xhigh with a note (must never 400 the server).
-run_export high >/dev/null 2>"$tmp/err"
-grep -qx 'CLAUDE_CODE_EFFORT_LEVEL=xhigh' "$tmp/env"
-t "exported high is mapped to xhigh" 0 $?
-grep -qi 'xhigh' "$tmp/err"
-t "  the mapping note is printed" 0 $?
+# 3. high and max reach the child as exported, without a note (#118).
+for _lv in high max; do
+    run_export "$_lv" >/dev/null 2>"$tmp/err"
+    grep -qx "CLAUDE_CODE_EFFORT_LEVEL=$_lv" "$tmp/env"
+    t "exported $_lv passes unchanged" 0 $?
+    if grep -qi 'effort' "$tmp/err"; then st=1; else st=0; fi
+    t "  and prints no note" 0 $st
+done
 
 # 4. Invalid value warns naming the accepted set, falls back to config
 #    (a silent pass-through would surface as an untraceable server 400).

@@ -109,7 +109,7 @@ printf '%s\n%s\n\n\n\n' "http://127.0.0.1:$QLAUDE_STUB_PORT" "$QLAUDE_CI_TOKEN" 
 if [ -f "$tmp/c4/config.env" ] && grep -q '^QLAUDE_MODEL=stub-model$' "$tmp/c4/config.env"; then st=0; else st=1; fi
 t "single: Enter accepts the only discovered id (the transcript complaint)" 0 $st
 # --- 5. probe unreachable: free-text id still entered, saved verbatim
-printf 'http://127.0.0.1:1\n%s\ncustom-model-x\n\n\n' "$QLAUDE_CI_TOKEN" | \
+printf 'http://127.0.0.1:1\n%s\ncustom-model-x\n8192\n\n' "$QLAUDE_CI_TOKEN" | \
     _pty_run env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" QLAUDE_STUB=1 \
     QLAUDE_CONFIG_DIR="$tmp/c5" QLAUDE_INSTALL_DIR="$tmp/bin" \
     sh "$tool" setup >"$tmp/p5.out" 2>&1 || true

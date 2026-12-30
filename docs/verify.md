@@ -12,8 +12,9 @@ rejected.
 curl -X POST <your-endpoint>/v1/messages \
   -H "Authorization: Bearer <your-token>" \
   -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
-  -d '{"model":"<your-model-name>","max_tokens":16,"messages":[{"role":"user","content":"say OK"}]}'
-# → expect {"content":[{"text":"OK"...}], "stop_reason":"end_turn", ...}
+  -d '{"model":"<your-model-name>","max_tokens":1024,"messages":[{"role":"user","content":"say OK"}]}'
+# → expect a "text":"OK" block in "content" and "stop_reason":"end_turn"
+#   (a model that thinks first has a "thinking" block before it)
 
 # 2. the CLI wiring
 claude -p "Reply with exactly: OK" --max-turns 1

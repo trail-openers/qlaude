@@ -50,6 +50,15 @@ class Stub(BaseHTTPRequestHandler):
             self._send(400, {"error": {"type": "invalid_request_error"}})
             return
         model = req.get("model", "unknown")
+        # vLLM's own wording when max_tokens exceeds the window (#118).
+        cap = int(os.environ.get("QLAUDE_STUB_ERR_LEN") or "0")
+        if cap and req.get("max_tokens", 0) > cap:
+            self._send(400, {"type": "error", "error": {
+                "type": "invalid_request_error",
+                "message": "max_completion_tokens=%d cannot be greater than "
+                           "max_model_len=%d. Please request fewer output "
+                           "tokens." % (req["max_tokens"], cap)}})
+            return
         text = ""
         for msg in reversed(req.get("messages", [])):
             if msg.get("role") == "user":
@@ -86,8 +95,17 @@ class Stub(BaseHTTPRequestHandler):
             self._send(401, {"error": {"type": "authentication_error"}})
             return
         ids = (os.environ.get("QLAUDE_STUB_MODELS") or "stub-model").split(",")
-        self._send(200, {"data": [{"id": i.strip(), "object": "model"}
-                                  for i in ids if i.strip()]})
+        # vLLM's model card carries max_model_len; "id:len" sets it per model,
+        # an empty QLAUDE_STUB_MAX_LEN is a server that reports none (#118).
+        dflt = os.environ.get("QLAUDE_STUB_MAX_LEN", "131072")
+        data = []
+        for name, _, size in (i.strip().partition(":") for i in ids):
+            card = {"id": name, "object": "model"}
+            if size or dflt:
+                card["max_model_len"] = int(size or dflt)
+            card["permission"] = [{"id": "modelperm-1"}]
+            data += [card] if name else []
+        self._send(200, {"data": data})
 
     def log_message(self, fmt, *args):  # silence access logging
         pass

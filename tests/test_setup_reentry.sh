@@ -77,8 +77,8 @@ t "invalid QLAUDE_EFFORT: dropped, default saved, no abort" 0 $st
 # 3. Non-numeric QLAUDE_CONTEXT_TOKENS.
 _seed 'QLAUDE_CONTEXT_TOKENS=lots'
 out=$(_run); rc=$?
-if [ "$rc" -eq 0 ] && grep -q '^QLAUDE_CONTEXT_TOKENS=262144$' "$tmp/conf/config.env"; then st=0; else st=1; fi
-t "invalid context tokens: dropped, 262144 saved, no abort" 0 $st
+if [ "$rc" -eq 0 ] && grep -q '^QLAUDE_CONTEXT_TOKENS=131072$' "$tmp/conf/config.env"; then st=0; else st=1; fi
+t "invalid context tokens: dropped, the reported window saved, no abort" 0 $st
 
 # 4. Valid values are still KEPT (no regression on the preview contract).
 _seed 'QLAUDE_EFFORT=xhigh'
