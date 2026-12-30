@@ -41,7 +41,7 @@ chmod +x "$tmp/bin/claude"
 
 _pty_run() { # argv: cmd... — child gets a pty; our stdin is the feed (run after settle)
     python3 -c '
-import os, pty, sys, time
+import os, pty, select, sys, time
 inp = os.read(0, 65536)
 pid, fd = pty.fork()
 if pid == 0:
@@ -54,6 +54,8 @@ except OSError:
 out = b""
 t0 = time.time()
 while time.time() - t0 < 20:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
     try:
         b = os.read(fd, 4096)
     except OSError:

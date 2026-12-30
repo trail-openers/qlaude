@@ -180,7 +180,7 @@ step0_prereq() {
     _G_BIN=$(abs_exec "${QLAUDE_CLAUDE_BIN:-claude}") || _G_BIN=''
     if [ -z "$_G_BIN" ] || ! "$_G_BIN" --version >/dev/null 2>&1; then gline FAIL 0 prereqs "claude not found → install via official channel: npm install -g @anthropic-ai/claude-code (never auto-installed)"; return "$EXIT_PREREQ"; fi
     _sp=$(prompt_path)
-    if [ -n "${QLAUDE_SYSTEM_PROMPT:-}" ] && [ -n "$_sp" ] && [ ! -s "$_sp" ]; then
+    if [ -n "${QLAUDE_SYSTEM_PROMPT:-}" ] && [ -n "$_sp" ] && ! { [ -f "$_sp" ] && [ -s "$_sp" ]; }; then
         gline FAIL 0 prereqs "$(_asc "$_sp") missing/empty → fix QLAUDE_SYSTEM_PROMPT (an absolute path, or off)"; return "$EXIT_PREREQ"; fi
     [ -z "$_sp" ] || [ -s "$_sp" ] || {
         gline FAIL 0 prereqs "SYSTEM-PROMPT.md missing/empty → re-run the installer (README Quickstart one-liner); qlaude setup does not create this file"
@@ -489,6 +489,7 @@ cmd_setup() {
         err "asking the server for the context window of $(_asc "$_md") (one test request) ..."
         _lim=$(probe_limit "$_ep" "$_md" "$_tok")
     fi
+    case $_lim in ??????????*) _lim='' ;; esac # ten digits is no context window
     if [ -n "$_ct" ]; then :
     elif [ -n "$_ask" ] && { [ -z "$_re" ] || [ -z "$_lim" ]; }; then # a flag run asks only what nobody answers
         _def=${_lim:-$_d_ct}
@@ -499,9 +500,8 @@ cmd_setup() {
             case $_ct in '' | *[!0-9]*) _ct=''; err "a number is needed, digits only" ;; *) break ;; esac
         done
     elif [ -n "$_lim" ]; then _ct=$_lim; err "context window: $_ct tokens (reported by the server)"
-    elif [ -n "$_new" ]; then err "the model or endpoint changed and the server does not report a context window — nothing saved; add --context <tokens>"; return 1
-    else _ct=262144; err "warning: --context not set and the server does not report it — saving 262144; check it against the server's limit (vLLM: --max-model-len)"
     fi
+    if [ -z "$_ct" ]; then err "no context window for $(_asc "$_md"): the server does not report one — nothing saved; run setup again with --context <tokens> (vLLM: --max-model-len)"; return 1; fi
     if [ -z "$_ef" ] && [ -n "$_ask" ] && [ -z "$_re" ]; then prompt "reasoning effort low/medium/high/xhigh/max (Enter = ${_d_ef:-medium}): "; _read_line 0; _ef=$_rl_out; fi
     _tty_restore  # last read is done — hand the tty back (EXIT traps do not cross the later exec)
     _ef=${_ef:-${_d_ef:-medium}}
@@ -648,7 +648,7 @@ cmd_launch() {
     }
     _sp=$(prompt_path)
     if [ -z "$_sp" ]; then exec "$_abs" "$@"; fi
-    if [ -s "$_sp" ]; then
+    if [ -f "$_sp" ] && [ -s "$_sp" ]; then
         exec "$_abs" --append-system-prompt-file "$_sp" "$@"
     fi
     if [ -n "${QLAUDE_SYSTEM_PROMPT:-}" ]; then err "note: $_sp is missing or empty — launching without it (QLAUDE_SYSTEM_PROMPT)"

@@ -43,9 +43,8 @@ this was one model served under another model's name.
   setup, never with a saved value under `-y`. A server that accepts it just
   answers "say OK"; that can cost some output tokens.
 - **A changed model or endpoint** drops the saved context window and effort.
-- **`-y`** keeps saved values when nothing changed. If the model changed and no
-  limit is reported it stops and asks for `--context`. A first unattended
-  setup keeps the documented 262144 fallback, with its warning.
+- **`-y`** keeps saved values when nothing changed. Otherwise, if no limit is
+  reported, it saves nothing and asks for `--context`: no guessed number.
 - **Behavior prompt:** `QLAUDE_SYSTEM_PROMPT` (config.env or environment) is
   unset for the shipped file, `off` for none, or an absolute path. Setup keeps
   this key and `QLAUDE_AUTO_MODE_SERVER` when it rewrites `config.env`.

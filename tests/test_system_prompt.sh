@@ -67,6 +67,11 @@ t "missing own file: doctor names the file and the setting" $?
 q launch hello
 arg hello && grep -qF /nonexistent/p.md "$tmp/out"; t "missing own file: launch continues with a note" $?
 
+conf "QLAUDE_SYSTEM_PROMPT=$tmp"; q launch hello
+arg hello && ! arg --append-system-prompt-file; t "a directory is not a prompt file: not appended" $?
+q doctor
+[ "$rc" -eq 2 ]; t "  and doctor says so" $?
+
 conf QLAUDE_SYSTEM_PROMPT=p.md; q launch hello
 [ "$rc" -ne 0 ] && [ ! -s "$tmp/argv" ] && grep -qi 'absolute' "$tmp/out"; t "relative path refused (would depend on the project directory)" $?
 

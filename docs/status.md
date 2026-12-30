@@ -24,9 +24,10 @@ budget on thinking, so very small `max_tokens` can return no text.
 
 A third check, 2026-12-30 on Linux: the five `qlaude doctor` checks with
 Claude Code 2.1.358 against a self-hosted vLLM serving a Mistral model that
-thinks before it answers. The server accepted all five effort levels, and its
-model list carried no context limit; setup read the limit from the error to
-one oversized request. Doctor and setup only, no long interactive session.
+thinks before it answers, at effort `medium`, `high` and `max`. All five
+levels were accepted in direct requests to `/v1/messages`. The server's model
+list carried no context limit; setup read the limit from the error to one
+oversized request. Doctor and setup only, no long interactive session.
 
 Auto mode: the suppression differential is verified November 2026 on the
 CI-pinned CLI (2.1.325) against the local stub — the hard leg (the

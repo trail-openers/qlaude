@@ -107,8 +107,8 @@ qlaude -- -p "Reply with exactly: OK" --max-turns 1
 ```
 
 To switch model or server, run `qlaude setup` again: it asks for each
-setting and Enter keeps the current one. Context and effort belong to the
-model, so a new model starts from the server's limit and `medium`. A new
+setting, with the current one as the default. Context and effort belong to
+the model, so a new model starts from the server's limit and `medium`. A new
 server also needs its own token. To change only the model: `qlaude setup --model my-model`.
 
 Skipped or Ctrl-C'd the interview? Rerun with `~/.local/bin/qlaude setup`.
@@ -121,6 +121,9 @@ curl -fsSL https://raw.githubusercontent.com/trail-openers/qlaude/main/install.s
 printf '%s' "$YOUR_TOKEN" | ~/.local/bin/qlaude setup -y --token-stdin \
   --endpoint https://models.example.com --model my-model
 ```
+
+If the server does not report its context limit, this stops and asks you to
+add `--context <tokens>`.
 
 ### Uninstall
 

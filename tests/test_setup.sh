@@ -106,12 +106,14 @@ t "model probe carried auth (stub listed its id)" 0 $st
 if [ -s "$tmp/curl.argv" ]; then st=0; else st=1; fi
 t "probe went through the curl shim (argv log non-empty)" 0 $st
 
-# 6. -y without --context: max-model-len warning (plan T4).
+# 6. -y without --context, no limit reported: stops, never guesses (#118).
 rm -f "$wconf/config.env"
 out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_setup -y --endpoint "$base" \
     --token-stdin --model my-model --claude-bin "$tmp/bin/claude" 2>&1)
-if printf '%s\n' "$out" | grep -qiE 'context|max-model-len'; then st=0; else st=1; fi
-t "-y without --context: warning printed" 0 $st
+if [ ! -f "$wconf/config.env" ] && printf '%s\n' "$out" | grep -q -- '--context'; then st=0; else st=1; fi
+t "-y without --context, no reported limit: stops and names the flag" 0 $st
+printf '%s\n' "$QLAUDE_CI_TOKEN" | run_setup -y --endpoint "$base" --context 8192 \
+    --token-stdin --model my-model --claude-bin "$tmp/bin/claude" >/dev/null 2>&1
 
 # 7. Re-setup previews existing values (kept, not silently rewritten).
 out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_setup -y --endpoint "$base" \
@@ -331,7 +333,7 @@ run_mac() { # $1 = shim dir; rest = setup args; token on our stdin. setsid: no
 }
 : >"$tmp/sec.argv"; : >"$tmp/sec.stdin"; rm -f "$wconf/config.env"
 out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_mac "$tmp/macok" -y \
-    --endpoint "$base" --token-stdin --model my-model \
+    --endpoint "$base" --token-stdin --context 8192 --model my-model \
     --claude-bin "$tmp/bin/claude" 2>&1); _kcrc=$?
 if [ "$_kcrc" -eq 0 ]; then st=0; else st=1; fi
 t "mac keychain: setup -y exits 0 (round-trip gauntlet passed)" 0 $st
@@ -347,7 +349,7 @@ t "mac keychain: token NEVER in security argv (C6/G4)" 0 $st
 # locked/odd keychain: add fails -> file fallback WITH a printed note.
 : >"$tmp/sec.argv"; rm -f "$wconf/config.env" "$tmp/sec.stdin"
 out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_mac "$tmp/macfail" -y \
-    --endpoint "$base" --token-stdin --model my-model \
+    --endpoint "$base" --token-stdin --context 8192 --model my-model \
     --claude-bin "$tmp/bin/claude" 2>&1); _frc=$?
 if [ "$_frc" -eq 0 ] && grep -qF "$QLAUDE_CI_TOKEN" "$wconf/config.env"; then st=0; else st=1; fi
 t "mac keychain: write failure degrades to 0600 file, still exits 0" 0 $st
@@ -361,7 +363,7 @@ printf '#!/bin/sh\ncase "$*" in "") echo Darwin;; *) exec %s "$@";; esac\n' "$_r
 printf '%s\n' '#!/bin/sh' 'case "$1" in' 'add-generic-password) cat >/dev/null; exit 0;;' 'find-generic-password) exit 1;;' 'esac' 'exit 0' >"$tmp/macrebad/security"
 chmod +x "$tmp/macrebad/"*
 : >"$tmp/sec.argv"; rm -f "$wconf/config.env" "$tmp/sec.stdin"
-out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_mac "$tmp/macrebad" -y --endpoint "$base" --token-stdin --model my-model --claude-bin "$tmp/bin/claude" 2>&1); _rrc=$?
+out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | run_mac "$tmp/macrebad" -y --endpoint "$base" --token-stdin --context 8192 --model my-model --claude-bin "$tmp/bin/claude" 2>&1); _rrc=$?
 if [ "$_rrc" -eq 0 ] && grep -qF "$QLAUDE_CI_TOKEN" "$wconf/config.env"; then st=0; else st=1; fi
 t "mac keychain: add-ok/find-fail (CI macos-15) degrades to file, exit 0" 0 $st
 if printf '%s\n' "$out" | grep -q 'Keychain'; then st=1; else st=0; fi

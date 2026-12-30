@@ -28,7 +28,7 @@ stub() { # name models list-length error-length — sets _url
     [ -s "$tmp/$1.port" ] || { echo "FAIL setup-limits: stub $1 did not start"; exit 1; }
     _url="http://127.0.0.1:$(cat "$tmp/$1.port")"
 }
-stub listed 'big-mini:8192, big:524288, zero:0' '' 0; listed=$_url
+stub listed 'big-mini:8192, big:524288, zero:0, huge:99999999999999999999' '' 0; listed=$_url
 stub error 'one, two' '' 65536; error=$_url
 stub silent 'one, two' '' 0; silent=$_url
 
@@ -130,6 +130,12 @@ has QLAUDE_CONTEXT_TOKENS=1000; t "silent server, same model: Enter keeps the sa
 seed "$listed" zero 1000 low
 tty_setup '\n\n\n\n'
 has QLAUDE_CONTEXT_TOKENS=1000; t "a reported limit of 0 is not a limit" $?
+seed "$listed" huge 1000 low
+tty_setup '\n\n\n\n'
+has QLAUDE_CONTEXT_TOKENS=1000; t "an absurdly large reported limit is not a limit" $?
+seed "$silent" one 1000 low
+tty_setup '\n2\n\n\n\n'
+cmp -s "$cf" "$tmp/before" && said 'nothing saved'; t "silent server: no answer in three tries saves nothing and says so" $?
 
 # --- flags on a terminal: --model alone still asks nothing
 seed "$listed" big 524288 xhigh
@@ -154,7 +160,9 @@ has "QLAUDE_ENDPOINT=$error" && has QLAUDE_CONTEXT_TOKENS=65536 && has QLAUDE_EF
 t "-y, new endpoint: window and effort are not carried over" $?
 fresh
 unattended --endpoint "$silent" --model one
-[ "$rc" -eq 0 ] && has QLAUDE_CONTEXT_TOKENS=262144 && said 'warning: .*--context'; t "-y, first setup, nothing reported: fallback with a warning" $?
+[ "$rc" -ne 0 ] && [ ! -f "$cf" ] && said '\-\-context'; t "-y, first setup, nothing reported: stops instead of guessing" $?
+unattended --endpoint "$silent" --model one --context 32768
+[ "$rc" -eq 0 ] && has QLAUDE_CONTEXT_TOKENS=32768; t "  and --context completes it" $?
 fresh
 unattended --endpoint "$listed" --model big --context 600000
 has QLAUDE_CONTEXT_TOKENS=600000 && said 'warning: .*524288'; t "a window above the reported limit is saved with a warning" $?
