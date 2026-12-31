@@ -378,7 +378,7 @@ cmd_setup() {
         while IFS= read -r _line || [ -n "$_line" ]; do
             case $_line in
                 QLAUDE_ENDPOINT=*)
-                    _f_ep=${_line#*=}; _f_ep=${_f_ep%/}; _f_ep=${_f_ep%/v1}
+                    _f_ep=${_line#*=}; while [ "$_f_ep" != "${_f_ep%/}" ]; do _f_ep=${_f_ep%/}; done; _f_ep=${_f_ep%/v1}
                     # audit: corrupt data is DROPPED at ingest, not kept for a late post-interview abort.
                     if [ -z "$_ep" ]; then if _has_bad_char "${_line#*=}"; then err "preview: corrupt QLAUDE_ENDPOINT ignored — re-enter it"; else _ep=${_line#*=}; [ -n "$_ed" ] || err "preview: keeping QLAUDE_ENDPOINT=$(_asc "$_ep")"; fi; fi
                     ;;
@@ -413,12 +413,12 @@ cmd_setup() {
         _read_line 0; _ep=${_rl_out:-$_d_ep}
     fi
     # dogfood 2026-11-17: a typed trailing /v1 doubled the probe path → false 'unreachable', raw value saved. Normalize like parse does, BEFORE probe.
-    _ep=${_ep%/}
+    while [ "$_ep" != "${_ep%/}" ]; do _ep=${_ep%/}; done
     case $_ep in */v1) _ep=${_ep%/v1} ;; esac
     [ -n "$(printf '%s' "$_ep" | tr -d '[:space:]')" ] || { err "endpoint required — empty endpoint would break every launch"; usage_setup >&2; return 1; }
-    if [ -n "$_ed" ] && [ "$_ep" != "$_f_ep" ]; then # the stored token belongs to the OLD server: never send it to this one
+    if [ -f "$_cf" ] && [ "$_ep" != "$_f_ep" ]; then # the stored token belongs to the OLD server: never send it to this one
         _epc=1; [ -n "$_e_tok" ] || _tok=''
-    elif [ -n "$_ed$_y" ] && [ -z "$_tok$_tok_stdin" ] && [ "$_ep" = "$_f_ep" ]; then _tok=$(token_resolve) && _tok_kc=1 # macOS: lives in the Keychain, stays there
+    elif [ -z "$_tok$_tok_stdin" ] && [ "$_ep" = "$_f_ep" ]; then _tok=$(token_resolve) && _tok_kc=1 # macOS: lives in the Keychain, stays there
     fi
     # token before probe, never echoed (C9). tty+stdin-flag still hides; plain read keeps newline-less final line.
     if [ -n "$_tok_stdin" ]; then if [ -t 0 ]; then prompt "token via stdin (paste; shown as *, stored 0600, never printed): "; _read_line 1; _tok=$_rl_out; else IFS= read -r _tok; fi; fi
