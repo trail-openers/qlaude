@@ -69,7 +69,7 @@ out=$(printf '%s\n' "$QLAUDE_CI_TOKEN" | setsid -w \
     env -i PATH="$tmp/macbad:$tmp/bin:/usr/bin:/bin" HOME="$tmp" QLAUDE_STUB=1 \
     QLAUDE_CONFIG_DIR="$tmp/cbad" QLAUDE_INSTALL_DIR="$tmp/bin" \
     SEC_CALLS="$tmp/calls.bad" SEC_STDIN="$tmp/sec.stdin" SEC_BADITEM="$tmp/baditem" \
-    sh "$tool" setup -y --token-stdin --endpoint "$base" --model m1 --claude-bin "$tmp/bin/claude" 2>&1); _rc=$?
+    sh "$tool" setup -y --token-stdin --endpoint "$base" --model m1 --context 8192 --claude-bin "$tmp/bin/claude" 2>&1); _rc=$?
 if [ "$_rc" -eq 0 ] && grep -qF "$QLAUDE_CI_TOKEN" "$tmp/cbad/config.env"; then st=0; else st=1; fi
 t "headless mismatch: exit 0 + token in the 0600 file (honest fallback)" 0 $st
 if grep -q '^delete-generic-password' "$tmp/calls.bad"; then st=0; else st=1; fi
@@ -86,9 +86,9 @@ t "headless mismatch: token never in security argv (G4)" 0 $st
 # user is TOLD where the token went and why the keychain is skipped.
 command -v python3 >/dev/null 2>&1 || { echo "SKIP interactive-skip pty test (python3 missing)"; exit "$fail"; }
 : >"$tmp/calls.int"
-printf '%s\n%s\nmymodel\n\n\n' "$base" "$QLAUDE_CI_TOKEN" | \
+printf '%s\n%s\nmymodel\n8192\n\n' "$base" "$QLAUDE_CI_TOKEN" | \
     python3 -c '
-import os, pty, sys, time
+import os, pty, select, sys, time
 inp = os.read(0, 65536)
 pid, fd = pty.fork()
 if pid == 0:
@@ -101,6 +101,8 @@ except OSError:
 out = b""
 t0 = time.time()
 while time.time() - t0 < 20:
+    if not select.select([fd], [], [], 0.5)[0]:
+        continue
     try:
         b = os.read(fd, 4096)
     except OSError:

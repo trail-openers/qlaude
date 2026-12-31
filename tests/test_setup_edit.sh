@@ -44,7 +44,7 @@ cf="$tmp/conf/config.env"
 _envep=QLAUDE_STUB=1 # extra child env, overridden by one case below
 
 seed() { # model [token]
-    printf 'QLAUDE_ENDPOINT=%s\nQLAUDE_MODEL=%s\nQLAUDE_AUTH=bearer\nQLAUDE_CONTEXT_TOKENS=1000\nQLAUDE_EFFORT=low\nQLAUDE_CLAUDE_BIN=claude\nQLAUDE_TOKEN=%s\n' \
+    printf 'QLAUDE_ENDPOINT=%s\nQLAUDE_MODEL=%s\nQLAUDE_AUTH=bearer\nQLAUDE_CONTEXT_TOKENS=131072\nQLAUDE_EFFORT=low\nQLAUDE_CLAUDE_BIN=claude\nQLAUDE_TOKEN=%s\n' \
         "$base" "$1" "${2:-$QLAUDE_CI_TOKEN}" >"$cf"
     chmod 600 "$cf"
     cp "$cf" "$tmp/before"
@@ -91,8 +91,7 @@ has() { grep -qxF "$1" "$cf"; }
 seed alpha-one
 edit '\n2\n\n\n'
 has QLAUDE_MODEL=beta-two; t "edit: picking 2 changes the model" $?
-has "QLAUDE_TOKEN=$QLAUDE_CI_TOKEN" && has QLAUDE_CONTEXT_TOKENS=1000 && has QLAUDE_EFFORT=low
-t "edit: token, context and effort kept on Enter" $?
+has "QLAUDE_TOKEN=$QLAUDE_CI_TOKEN"; t "edit: token kept on Enter" $?
 grep -qF '1) alpha-one (current)' "$tmp/out"; t "edit: saved model marked (current)" $?
 ! grep -qF "$QLAUDE_CI_TOKEN" "$tmp/out"; t "edit: token never printed" $?
 
@@ -122,7 +121,7 @@ seed hidden-route
 edit '\n\n\n\n'
 has QLAUDE_MODEL=hidden-route; t "edit: Enter keeps a current model the server does not list" $?
 seed alpha-one
-edit '\ntyped-id\n\n\n'
+edit '\ntyped-id\n8192\n\n'
 has QLAUDE_MODEL=typed-id; t "edit: typed text is saved as the model id" $?
 
 # --- context and effort are editable

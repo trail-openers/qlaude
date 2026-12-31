@@ -4,19 +4,26 @@
 
 - `--enable-auto-tool-choice --tool-call-parser <parser>` — tells vLLM how to
   read this model family's tool-call syntax; the parser must match the model.
-  Per [vLLM's tool-calling docs](https://docs.vllm.ai/en/latest/features/tool_calling/):
-  `hermes` for Qwen2.5/QwQ-era models, `qwen3_xml` for Qwen3-Coder models
-  (`pythonic` is for Llama, not Qwen). Newer Qwen model cards (the model's
-  own documentation page, e.g. on Hugging Face) sometimes name their own
-  parser flag — follow the card for the version you run and confirm the name
-  exists in your vLLM version's docs. Other model families have their
-  own parser names in the same page. Without a parser, tool calls come back
-  as ordinary text and the agent does nothing useful.
+  [vLLM's tool-calling docs](https://docs.vllm.ai/en/latest/features/tool_calling/)
+  list one per family — for example `mistral`, `llama3_json`, `deepseek_v31`,
+  `glm47`, `kimi_k2`, `openai` (gpt-oss), `hermes` and `qwen3_xml`. Start from the
+  model's own card (its documentation page, e.g. on Hugging Face) and confirm
+  the name exists in the docs of the vLLM version you run. Without a parser,
+  tool calls come back as ordinary text and the agent does nothing useful.
+- `--reasoning-parser <parser>` — the same idea for models that think before
+  they answer; the
+  [reasoning docs](https://docs.vllm.ai/en/latest/features/reasoning_outputs/)
+  list the names.
+- `--reasoning-effort-map` — only if your model's chat template knows fewer
+  effort levels than `low/medium/high/xhigh/max`. qlaude sends the level you
+  chose unchanged; this flag rewrites it on the server, for example
+  `'{"medium": "low", "xhigh": "max"}'` for a model that knows only `low`,
+  `high` and `max`.
 - `--served-model-name <your-model-name>` must exactly match
   `ANTHROPIC_MODEL`. The name must not contain `/`.
-- `--max-model-len` sets the context window your server accepts. The
-  interview's context answer and `CLAUDE_CODE_MAX_CONTEXT_TOKENS` must
-  match that value, never go above it (why:
+- `--max-model-len` sets the context window your server accepts. `qlaude
+  setup` reads it from the server and offers it; the saved value must never
+  be higher (why:
   [How it works](how-it-works.md), point 2).
 - Anthropic offers **server-side tools** (for example WebSearch), executed
   by Anthropic's API; vLLM does not implement them and returns HTTP 400.

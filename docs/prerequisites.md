@@ -16,8 +16,8 @@ suite against a local fake server — no network, no real endpoints — under
      introduced the Anthropic route, and this guide was verified on vLLM
      0.33, a much newer release. Install the latest; releases between the
      two have the route but are untested here. Models your vLLM serves with
-     a matching `--tool-call-parser` can work; this guide was verified with
-     one Qwen model. Start it with the server flags from the
+     a matching `--tool-call-parser` can work; [Status](status.md)
+     lists the models this was verified with. Start it with the server flags from the
      [checklist](server-checklist.md).
    - **No server of your own:** any hosted provider that offers an
      Anthropic-compatible Messages endpoint —

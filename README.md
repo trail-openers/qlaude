@@ -63,8 +63,10 @@ then runs the setup interview. It asks five questions:
 3. Model — picked from the models the server lists; Enter accepts a single
    discovered id. If the listing is unavailable, the interview lets you
    type the id yourself.
-4. Context — how many tokens the model can see at once.
-5. Reasoning effort — how hard the model thinks before answering.
+4. Context — how many tokens the model can see at once. qlaude asks the
+   server and offers its limit.
+5. Reasoning effort — how hard the model thinks before answering. Which
+   levels work depends on the model.
 
 The interview ends with the five checks below. A successful run looks
 like this (output sketch — your server URL and model names will differ):
@@ -79,8 +81,8 @@ qlaude install: next: guided configuration — answer the prompts (Ctrl-C skips;
 qlaude: endpoint URL (the Anthropic-compatible server qlaude will route to — type or paste, it echoes back): https://models.example.com
 qlaude: token for https://models.example.com — paste it (shown as *, stored 0600 in config.env, never printed), Enter when done: **********
 qlaude: model — 1 discovered; Enter accepts my-model (or type another id):
-qlaude: context window tokens (= your server's --max-model-len; Enter = 262144):
-qlaude: reasoning effort low/medium/xhigh ('high' is mapped for you; Enter = medium):
+qlaude: context window tokens for my-model (the server reports 131072; Enter = 131072):
+qlaude: reasoning effort low/medium/high/xhigh/max (Enter = medium):
 PASS 0 prereqs: all found
 PASS 1 messages: 200 with content text
 PASS 2 claude: echoed OK
@@ -105,8 +107,9 @@ qlaude -- -p "Reply with exactly: OK" --max-turns 1
 ```
 
 To switch model or server, run `qlaude setup` again: it asks for each
-setting and Enter keeps the current one. A new server also needs its own
-token. To change only the model: `qlaude setup --model my-model`.
+setting, with the current one as the default. Context and effort belong to
+the model, so a new model starts from the server's limit and `medium`. A new
+server also needs its own token. To change only the model: `qlaude setup --model my-model`.
 
 Skipped or Ctrl-C'd the interview? Rerun with `~/.local/bin/qlaude setup`.
 In scripts and CI the installer only installs; configure explicitly,
@@ -118,6 +121,9 @@ curl -fsSL https://raw.githubusercontent.com/trail-openers/qlaude/main/install.s
 printf '%s' "$YOUR_TOKEN" | ~/.local/bin/qlaude setup -y --token-stdin \
   --endpoint https://models.example.com --model my-model
 ```
+
+If the server does not report its context limit, this stops and asks you to
+add `--context <tokens>`.
 
 ### Uninstall
 
@@ -163,7 +169,7 @@ Run `qlaude doctor` first — it names the failing check. Then:
 - [Gateways](docs/gateways.md) — direct is the default; when a proxy
   earns its keep, and which to avoid.
 - [Behavior prompt](docs/behavior-prompt.md) — what the optional
-  `SYSTEM-PROMPT.md` rules prevent, and what deliberately is not in it.
+  `SYSTEM-PROMPT.md` rules prevent, and how to replace or switch it off.
 - [Status](docs/status.md) — exactly what has been verified live.
 - Design and rationale: [the spec](docs/superpowers/specs/2026-11-16-qlaude-design.md).
 

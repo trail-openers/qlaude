@@ -92,8 +92,8 @@ if ! command -v python3 >/dev/null 2>&1; then
 else
     # 1. Fully interactive (no flags, no -y): spec §5.4 enumerates the
     # questions — endpoint, token, model, CONTEXT WINDOW (shows default),
-    # EFFORT. Enter on context must persist the documented 262144 default.
-    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n\nxhigh\n' | \
+    # EFFORT. Nothing answers at this endpoint, so the window must be typed (#118).
+    printf 'http://127.0.0.1:1\nptytoken-9x\nmymodel\n8192\nxhigh\n' | \
         _pty_run env -i PATH="$tmp/bin:$tmp/curlshim:/usr/bin:/bin" HOME="$tmp" \
             QLAUDE_CONFIG_DIR="$tmp/pconf" QLAUDE_INSTALL_DIR="$tmp/bin" \
             SHIM_LOG="$tmp/curl.argv" sh "$tool" setup \
@@ -107,8 +107,8 @@ else
     if [ -n "$_c" ] && [ -n "$_f" ] && [ "$_c" -le "$_f" ]; then st=0; else st=1; fi
     t "  questions in spec order (context before effort)" 0 $st
     if [ -f "$tmp/pconf/config.env" ] \
-        && grep -qx 'QLAUDE_CONTEXT_TOKENS=262144' "$tmp/pconf/config.env"; then st=0; else st=1; fi
-    t "context: Enter accepts the documented 262144 default" 0 $st
+        && grep -qx 'QLAUDE_CONTEXT_TOKENS=8192' "$tmp/pconf/config.env"; then st=0; else st=1; fi
+    t "context: answer persisted to config.env" 0 $st
     if [ -f "$tmp/pconf/config.env" ] \
         && grep -qx 'QLAUDE_EFFORT=xhigh' "$tmp/pconf/config.env"; then st=0; else st=1; fi
     t "effort: answer persisted to config.env" 0 $st
@@ -257,7 +257,7 @@ mkdir -p "$tmp/pconf5" "$tmp/pconf6"
 printf 'appended prompt body\n' >"$tmp/pconf5/SYSTEM-PROMPT.md"
 printf 'appended prompt body\n' >"$tmp/pconf6/SYSTEM-PROMPT.md"
 if command -v python3 >/dev/null 2>&1; then
-    printf '\nptytoken-9x\nmymodel\n\nxhigh\n' | _pty_run \
+    printf '\nptytoken-9x\nmymodel\n8192\nxhigh\n' | _pty_run \
         env -i PATH="$tmp/bin:$tmp/curlshim:/usr/bin:/bin" HOME="$tmp" \
         QLAUDE_CONFIG_DIR="$tmp/pconf5" QLAUDE_INSTALL_DIR="$tmp/bin" \
         SHIM_LOG="$tmp/curl.argv" sh "$tool" setup \
